@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {V,mat,mesh,box,cyl,texture,clamp} from './util.js?v=9';
-import {loadAstronautAsset} from './astronaut_asset.js?v=9';
+import {V,mat,mesh,box,cyl,texture,clamp} from './util.js?v=4';
+import {loadAstronautAsset} from './astronaut_asset.js?v=8';
 
 // Painted low-res fabric, seams and worn panels rather than voxel blocks.
 function suitTexture(){

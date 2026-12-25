@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {V,clamp,mix,smooth,rng,direction,texture,mat,basic,box,cyl,ico,sphere,mesh,beam,sprite} from './util.js?v=9';
+import {V,clamp,mix,smooth,rng,direction,texture,mat,basic,box,cyl,ico,sphere,mesh,beam,sprite} from './util.js?v=4';
 
 export function createShip(scene,glow){const root=new T.Group();scene.add(root);const model=new T.Group();root.add(model);const tex=texture(126,'#b4a893',true);const shell=mat(0xafa083,{map:tex,metalness:.45,roughness:.65}),rust=mat(0x986047,{map:tex,metalness:.35}),dark=mat(0x353c3a,{map:tex,metalness:.5}),trim=mat(0x7d8171,{map:tex,metalness:.55}),window=mat(0x233d44,{roughness:.23,metalness:.7,emissive:0x173d41,emissiveIntensity:.75}),light=mat(0xffcd86,{emissive:0xff9d42,emissiveIntensity:3.3}),green=mat(0x76b8a4,{emissive:0x64e0c3,emissiveIntensity:2});
  const bodyGeo=new T.LatheGeometry([new T.Vector2(0,-.55),new T.Vector2(.65,-.55),new T.Vector2(1.13,-.29),new T.Vector2(1.35,.04),new T.Vector2(1.27,.28),new T.Vector2(.9,.51),new T.Vector2(.61,.55),new T.Vector2(0,.55)],16);

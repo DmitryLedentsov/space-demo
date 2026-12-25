@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {mat,mesh,cyl} from './util.js?v=9';
+import {mat,mesh,cyl} from './util.js?v=4';
 import {createRig} from './astronaut_rig.js?v=8';
 
 // User FBX: normalized positions in mm, original polygon/UV indices.
