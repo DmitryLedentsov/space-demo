@@ -41,3 +41,39 @@ const HULL=[
 [.258,.896,1.83],[0,.947,1.831],[.477,.75,1.829],[.675,.272,1.824],[.624,.531,1.827],[.259,-.352,1.818],[0,-.403,1.817],[.478,-.205,1.819],[.624,.014,1.821],
 [1.494,1.228,1.188],[1.494,1.228,.452],[1.775,.841,1.188],[1.775,1.023,1.188],[1.668,1.171,1.188],[1.668,1.171,.452],[1.494,1.057,1.348],[1.613,.893,1.348],[1.613,.971,1.348],[1.568,1.033,1.348],[0,.275,1.925]];
 export function shipExtent(n){let d=0;for(const [x,y,z] of HULL)d=Math.max(d,x*Math.abs(n.x)-y*n.y-z*n.z);return Math.max(.85,d)+.06}
+
+
+// Player intent is transient, not a stored throttle. Both the velocity servo
+// and direct-thrust mode use bounded accelerations and leave gravity in physics.
+export const PILOT={forward:32,boost:61,reverse:14,strafe:18,vertical:15,groundSpeed:9,groundLift:5,accel:30,brake:48,verticalAccel:18,verticalBrake:26,response:.30,stopResponse:.22};
+const sat=v=>clamp(v,0,1);
+export function pilotIntent(forward,right,up,input,groundMix=0){
+ const k=sat(groundMix),boost=input.boost?PILOT.boost:PILOT.forward;
+ let f=clamp(input.forward||0,-1,1),s=clamp(input.strafe||0,-1,1),y=clamp(input.vertical||0,-1,1);
+ const length=Math.max(1,Math.hypot(f,s,y));f/=length;s/=length;y/=length;
+ const fs=(f<0?PILOT.reverse:boost)*(1-k)+PILOT.groundSpeed*k;
+ const ss=PILOT.strafe*(1-k)+PILOT.groundSpeed*k;
+ const vs=PILOT.vertical*(1-k)+PILOT.groundLift*k;
+ return {x:forward.x*f*fs+right.x*s*ss+up.x*y*vs,y:forward.y*f*fs+right.y*s*ss+up.y*y*vs,z:forward.z*f*fs+right.z*s*ss+up.z*y*vs};
+}
+export function pilotForce(v,target,normal,gravity,health,input={}){
+ const engine=sat(health.engine),lift=sat(health.lift),assist=sat(health.assist);
+ if(input.cut||input.parked)return {x:0,y:0,z:0,power:0,liftPower:0};
+ const vertical=dot(target,normal),moving=Math.hypot(target.x,target.y,target.z)>.001;
+ let x,y,z;
+ if(input.assist!==false){
+  const g=assist,response=moving?PILOT.response:PILOT.stopResponse;
+  x=(target.x-v.x)/response-gravity.x*g;
+  y=(target.y-v.y)/response-gravity.y*g;
+  z=(target.z-v.z)/response-gravity.z*g;
+ }else{
+  // Optional flight-assist-off mode: keys command thrust, release preserves momentum.
+  const scale=PILOT.accel/PILOT.forward;
+  x=target.x*scale;y=target.y*scale;z=target.z*scale;
+ }
+ const vn=x*normal.x+y*normal.y+z*normal.z;
+ const horizontal=limit(x-vn*normal.x,y-vn*normal.y,z-vn*normal.z,(!moving&&input.assist!==false?PILOT.brake:PILOT.accel)*engine*(input.assist===false?1:moving?.3+.7*assist:assist));
+ const verticalCap=(!moving&&input.assist!==false?PILOT.verticalBrake:PILOT.verticalAccel)*lift*(input.assist===false?1:Math.abs(vertical)>.001?.3+.7*assist:assist);
+ const av=clamp(vn,-verticalCap,verticalCap);
+ return {x:horizontal.x+normal.x*av,y:horizontal.y+normal.y*av,z:horizontal.z+normal.z*av,power:sat(Math.hypot(horizontal.x,horizontal.y,horizontal.z)/PILOT.accel),liftPower:sat(Math.max(0,av)/PILOT.verticalAccel)};
+}
