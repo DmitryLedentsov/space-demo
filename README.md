@@ -46,3 +46,7 @@ No radial attitude target, Euler-angle return spring, automatic retrograde align
 ### Optical refinement
 
 Diorama and macro reduce the depth-of-field radius, preserve very distant terrain detail and fade background blur out at higher camera altitude (12–48 m). Twilight retains its previous optical formula and parameters. The Last Summer's `character_motion.js` provided the stance/swing and speed-based gait reference; `idle_animation.js` the separation of idle activity. Skinning follows the standard Three.js SkinnedMesh/Bone/Skeleton model.
+
+## Pixel-art asset revision
+
+The previous vertex-color low-poly experiment was reverted completely. The original lighting, PSX shader, optics, quality settings, terrain relief, ship physics and EVA are retained. Moss now uses fixed RGBA pixel-art tree silhouettes, ferns, 128px ground/stone and mushroom cap/gill/stem textures. Non-ice trees use three fixed silhouettes; mushroom caps and rock geometry use smooth textured surfaces instead of flat shaded facets. The assets are generated offline with `node tools/bake-pixel-art.mjs` and committed as PNG files. Runtime chooses and places them; it does not generate their pixels. No external image-to-3D service. Texture loads fall back to the original material.

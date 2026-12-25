@@ -2,6 +2,8 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {V,clamp,mix,smooth,rng,direction,noise,fbm,texture,mat,basic,box,cyl,ico,sphere,mesh,beam,align,sprite} from './util.js?v=4';
 
+import {pixelMat,pixelFoliage} from './pixel_assets.js?v=10';
+
 export const worlds=[
  {name:'РЖАВЧИНА',caption:'Заброшенный промышленный узел',center:[0,0,0],radius:64,seed:181,base:0x9b6243,low:0x624b3c,high:0xb6a079,sky:0x9a735b,water:0x303f3c,kind:'rust'},
  {name:'МХАРЬ',caption:'Биологическая зона / сигнал не установлен',center:[105,7,-315],radius:52,seed:951,base:0x5d7150,low:0x334a43,high:0x9b9570,sky:0x739c79,water:0x233d3a,kind:'moss'},
@@ -26,7 +28,17 @@ function foliageTexture(w){
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.magFilter=T.NearestFilter;t.minFilter=T.NearestMipmapNearestFilter;return t;
 }
 function makeMaterials(w){const t=texture(w.seed,'#b0a18a',true),stone=texture(w.seed+3,'#b4aba0');
- return {iron:mat(0x756854,{map:t}),rust:mat(0x9d5032,{map:t}),roof:mat(0x514b44,{map:t}),dark:mat(0x292f2e),cream:mat(0xc0ad89,{map:t}),wood:mat(0x655346,{map:stone}),rock:mat(w.kind==='ice'?0x879ba6:w.kind==='moss'?0x535f49:0x65534a,{map:stone,flatShading:true}),glass:mat(0x415b60,{metalness:.5,roughness:.22}),lamp:mat(0xf4af56,{emissive:0xff9a32,emissiveIntensity:2.5}),green:mat(0x819968,{emissive:0x476c36,emissiveIntensity:.42}),bark:mat(w.kind==='moss'?0x62544b:0x514238,{map:stone}),leaf:mat(0xffffff,{map:foliageTexture(w),alphaTest:.5,side:T.DoubleSide,roughness:1}),cap:mat(0x8b7b52,{map:stone,flatShading:true})};
+ const m={iron:mat(0x756854,{map:t}),rust:mat(0x9d5032,{map:t}),roof:mat(0x514b44,{map:t}),dark:mat(0x292f2e),cream:mat(0xc0ad89,{map:t}),wood:mat(0x655346,{map:stone}),rock:mat(w.kind==='ice'?0x879ba6:w.kind==='moss'?0x535f49:0x65534a,{map:stone,flatShading:true}),glass:mat(0x415b60,{metalness:.5,roughness:.22}),lamp:mat(0xf4af56,{emissive:0xff9a32,emissiveIntensity:2.5}),green:mat(0x819968,{emissive:0x476c36,emissiveIntensity:.42}),bark:mat(w.kind==='moss'?0x62544b:0x514238,{map:stone}),leaf:mat(0xffffff,{map:foliageTexture(w),alphaTest:.5,side:T.DoubleSide,roughness:1}),cap:mat(0x8b7b52,{map:stone,flatShading:true})};
+ if(w.kind!=='ice')m.trees=pixelFoliage(w.kind,m.leaf.map);
+ if(w.kind==='moss'){
+  m.rock=pixelMat('stone',{color:0x9ca48b,roughness:1},stone);
+  m.stem=pixelMat('stem',{color:0xc2b395,roughness:1},stone);
+  m.cap=pixelMat('cap',{color:0xd9c38b,roughness:1},stone);
+  m.cap2=pixelMat('cap',{color:0xc4a28a,roughness:1},stone);
+  m.gill=pixelMat('gill',{color:0xc7c0a3,roughness:1},stone);
+  m.fern=pixelMat('fern',{color:0xffffff,alphaTest:.49,side:T.DoubleSide,roughness:1},m.leaf.map);
+ }
+ return m;
 }
 function factory(g,M,r,kind){const a=mesh(g,box(6,.48,5),M.dark,0,.24,0);mesh(g,box(5.5,2.6,4.2),M.iron,0,1.7,0);mesh(g,box(5.8,.22,4.5),M.rust,0,3.1,0);mesh(g,box(5.6,.24,4.3),M.roof,0,3.32,0);
  for(let i=0;i<5;i++){mesh(g,box(.65,.75,.07),M.dark,-1.85+i*.91,2.1,2.13);mesh(g,box(.5,.52,.08),r()<.32?M.lamp:M.glass,-1.85+i*.91,2.1,2.17);mesh(g,box(.08,2.7,.1),M.cream,-2.3+i*1.14,1.7,2.18)}
@@ -45,21 +57,54 @@ function dish(g,M){mesh(g,cyl(.36,.8,2,8),M.rust,0,1,0);const d=new T.Group();g.
 }
 function shack(g,M,r){mesh(g,box(3.2,1.7,2.5),M.cream,0,.9,0);mesh(g,box(3.6,.26,2.8),M.rust,0,1.95,0,0,0,.09);mesh(g,box(.65,1.3,.09),M.dark,.65,.75,1.28);mesh(g,box(.85,.55,.09),M.glass,-.7,1.15,1.28);mesh(g,box(.12,.12,.2),M.lamp,.7,1.65,1.34);mesh(g,cyl(.17,.17,1.4,6),M.roof,-1,2.5,-.7)}
 function rock(g,M,r){for(let i=0;i<3;i++){const o=mesh(g,ico(1,0),M.rock,(r()-.5)*1.4,.15+r()*.3,(r()-.5)*1.4,r(),r()*6,r());o.scale.set(.5+r()*1.3,.5+r()*1.3,.5+r()*1.3)}}
-function tree(g,M,r,kind){const h=2.7+r()*2.2;beam(g,V(0,0,0),V(.15,h*.66,0),.16,M.bark,5);for(let j=0;j<4;j++){const a=j*2.4+r()*.4,yy=h*(.37+j*.12),v=V(Math.cos(a)*(.85-j*.10),yy+.9,Math.sin(a)*(.85-j*.10));beam(g,V(.05,yy-.3,0),v,.065,M.bark,4);}
+function originalTree(g,M,r,kind){const h=2.7+r()*2.2;beam(g,V(0,0,0),V(.15,h*.66,0),.16,M.bark,5);for(let j=0;j<4;j++){const a=j*2.4+r()*.4,yy=h*(.37+j*.12),v=V(Math.cos(a)*(.85-j*.10),yy+.9,Math.sin(a)*(.85-j*.10));beam(g,V(.05,yy-.3,0),v,.065,M.bark,4);}
  if(kind!=='ice'){for(let i=0;i<3;i++){const a=i*Math.PI/3;mesh(g,new T.PlaneGeometry(h*.86,h*.95),M.leaf,.1,h*.64,0,0,a,0)}}
  else{for(let j=0;j<3;j++){const a=j*2.1;beam(g,V(0,h*.48,0),V(Math.cos(a)*.8,h*.88,Math.sin(a)*.8),.07,M.bark,4)}}
 }
-function mushroom(g,M,r){const h=1.5+r()*2.5;mesh(g,cyl(.13,.25,h,7),M.bark,0,h*.5,0,0,0,.08);const cap=mesh(g,sphere(1,8),M.cap,.1,h,0);cap.scale.set(h*.61,h*.23,h*.61);const rim=mesh(g,cyl(h*.61,h*.54,.12,12),M.green,.1,h-.11,0);rim.material=M.green;}
+function tree(g,M,r,kind,variant=0){
+ if(kind!=='ice'){
+  // Fixed painted silhouettes in two intersecting planes, not polygonal crowns.
+  // Lower edge is the root plane, so the complete tree is rooted to the surface.
+  const h=[3.9,3.55,3.1][variant],width=h*.8;
+  const mat=M.trees[variant];
+  for(let i=0;i<2;i++)mesh(g,new T.PlaneGeometry(width,h),mat,0,h*.5,0,0,i*Math.PI/2,0);
+ }else originalTree(g,M,r,kind);
+}
+function mushroom(g,M,r,variant=0){
+ const h=variant?2.45:3.4,width=h*(variant?.43:.52);
+ const stem=mesh(g,cyl(width*.08,width*.14,h,16),M.stem,0,h*.5,0,0,0,.035);
+ const shape=variant?[[1,0],[.94,.18],[.77,.42],[.53,.61],[.22,.71],[0,.73]]:[[1,0],[.95,.11],[.76,.25],[.5,.38],[.22,.42],[0,.43]];
+ const profile=shape.map(([x,y])=>new T.Vector2(x*width,y*width));
+ mesh(g,new T.LatheGeometry(profile,24),variant?M.cap2:M.cap,.06,h,0);
+ const underside=[[0,-.05],[.18,-.13],[.65,-.10],[1,0]].map(([x,y])=>new T.Vector2(x*width,y*width));
+ mesh(g,new T.LatheGeometry(underside,24),M.gill,.06,h,0);
+ // A subdued colored underside ring; avoid large neon surfaces.
+ mesh(g,cyl(width*.12,width*.12,.07,12),M.green,.06,h-.12*width,0);
+}
+function fern(g,M){for(let i=0;i<2;i++)mesh(g,new T.PlaneGeometry(.86,.82),M.fern,0,.41,0,0,i*Math.PI/2,0)}
+function mossRock(g,M,r){
+ const o=mesh(g,ico(1,2),M.rock,0,.35,0,0,r()*6,0);o.scale.set(.88,.55,.72);
+ const b=mesh(g,ico(1,1),M.rock,.63,.14,-.27,0,r()*6,0);b.scale.set(.42,.27,.39);
+}
 function crystal(g,M,r){for(let i=0;i<3;i++){const h=1+r()*2.4,o=mesh(g,cyl(.04,.45,h,5),M.glass,(r()-.5),h*.43,(r()-.5),r()*.4,0,r()*.3-.15);o.material=M.glass}}
 export function createWorld(scene,def,glow){const w={...def,center:V(...def.center),sea:def.kind==='ice'?-2.0:-1.6,sites:[],vents:[],beacons:[],obstacles:[]};const r=rng(w.seed),R=w.radius;
  const geo=new T.SphereGeometry(R,144,96),p=geo.attributes.position,cols=new Float32Array(p.count*3),c=new T.Color(),base=new T.Color(w.base),low=new T.Color(w.low),high=new T.Color(w.high);for(let i=0;i<p.count;i++){const n=V().fromBufferAttribute(p,i).normalize(),h=relief(w,n);p.setXYZ(i,n.x*(R+h),n.y*(R+h),n.z*(R+h));const b=fbm(n.x*19+w.seed,n.y*19,n.z*19);c.copy(base).lerp(low,(1-smooth(.19,.49,b))*.72).lerp(high,smooth(.49,.81,b)*.7+smooth(1,9,h)*.15);c.multiplyScalar(.84+.23*noise(n.x*91,n.y*91,n.z*91));cols.set([c.r,c.g,c.b],i*3)}geo.setAttribute('color',new T.BufferAttribute(cols,3));geo.computeVertexNormals();
  const detail=texture(w.seed,'#b9b1a2');detail.repeat.set(28,14);
- const terrain=new T.Mesh(geo,mat(0xffffff,{vertexColors:true,map:detail,roughness:.98}));terrain.position.copy(w.center);terrain.receiveShadow=true;terrain.castShadow=false;scene.add(terrain);w.terrain=terrain;
+ const terrain=new T.Mesh(geo,w.kind==='moss'?pixelMat('ground',{vertexColors:true,roughness:.98},detail,[28,14]):mat(0xffffff,{vertexColors:true,map:detail,roughness:.98}));terrain.position.copy(w.center);terrain.receiveShadow=true;terrain.castShadow=false;scene.add(terrain);w.terrain=terrain;
  const water=new T.Mesh(new T.SphereGeometry(R+w.sea,96,64),mat(w.water,{roughness:.95,metalness:0}));water.position.copy(w.center);water.receiveShadow=true;scene.add(water);w.water=water;
  // Atmosphere is composited from scene depth by SpaceOptics.
- const M=makeMaterials(w);const templates=[rock,tree,w.kind==='moss'?mushroom:crystal,shack,factory,tank,tower,dish].map((fn,i)=>{const g=new T.Group();fn(g,M,r,w.kind);return batch(g)});
+ const M=makeMaterials(w);const templateFns=[w.kind==='moss'?mossRock:rock,(g,M,r)=>tree(g,M,r,w.kind,0),w.kind==='moss'?((g,M,r)=>mushroom(g,M,r,0)):crystal,shack,factory,tank,tower,dish];
+ if(w.kind!=='ice')templateFns.push((g,M,r)=>tree(g,M,r,w.kind,1),(g,M,r)=>tree(g,M,r,w.kind,2));
+ if(w.kind==='moss')templateFns.push((g,M,r)=>mushroom(g,M,r,1),fern);
+ const templateR=rng(w.seed+123);const templates=templateFns.map((fn,i)=>{
+ const g=new T.Group();
+ const replaced=i===0&&w.kind==='moss'||i===1&&w.kind!=='ice'||i===2&&w.kind==='moss';
+ if(replaced){const count=i===0?27:i===1?5:1;for(let j=0;j<count;j++)r();fn(g,M,templateR,w.kind)}
+ else fn(g,M,i<8?r:templateR,w.kind);
+ return batch(g);
+ });
  const instances=new Map();const temp=new T.Object3D();
- function place(id,n,scale=1,angle=r()*6.28,offset=0){const pos=surface(w,n,offset);temp.position.copy(pos);align(temp,n,angle);temp.scale.setScalar(scale);temp.updateMatrix();for(const o of templates[id].children){const key=o.uuid;if(!instances.has(key))instances.set(key,{o,matrices:[]});instances.get(key).matrices.push(temp.matrix.clone())}return pos}
+ const artR=rng(w.seed+4721);function place(id,n,scale=1,angle=r()*6.28,offset=0){if(id===1&&w.kind!=='ice')id=[1,8,9][Math.floor(artR()*3)];if(id===2&&w.kind==='moss'&&artR()<.38)id=10;const pos=surface(w,n,offset);temp.position.copy(pos);align(temp,n,angle);temp.scale.setScalar(scale);temp.updateMatrix();for(const o of templates[id].children){const key=o.uuid;if(!instances.has(key))instances.set(key,{o,matrices:[]});instances.get(key).matrices.push(temp.matrix.clone())}return pos}
  // Structured locations with radial tangent coordinates, authored arrangement and nearby clutter.
  const start=V(0,.965,-.26).normalize();const siteDirs=[start,direction(r),direction(r),direction(r),direction(r)];
  for(let i=0;i<siteDirs.length;i++){let n=siteDirs[i];for(let j=0;j<20&&i!==0&&relief(w,n)<w.sea+.3;j++)n=direction(r);const u=V(0,0,1).cross(n).normalize(),v=n.clone().cross(u).normalize();
@@ -70,5 +115,7 @@ export function createWorld(scene,def,glow){const w={...def,center:V(...def.cent
   for(let j=0;j<19;j++){const a=r()*6.28,d=10+r()*7,q=near(Math.cos(a)*d,Math.sin(a)*d);if(relief(w,q)>w.sea+.2)place(r()<.7?0:1,q,.3+r()*.55)}
  }
  for(let i=0;i<790;i++){const n=direction(r),h=relief(w,n);if(h<w.sea+.15||w.sites.some(s=>s.normal.dot(n)>.978))continue;const zone=fbm(n.x*8+w.seed,n.y*8,n.z*8);if(zone<.42&&r()<.75)continue;const id=r()<.45?0:w.kind==='moss'?(r()<.6?2:1):r()<.78?1:2;place(id,n,.43+r()*1.1);if(w.kind==='moss'&&id===2&&r()<.08)w.vents.push({pos:surface(w,n,2),up:n.clone(),kind:'spore'})}
+ // A modest second layer of groundcover, clustered near existing vegetation zones.
+ if(w.kind==='moss')for(let i=0;i<260;i++){const n=direction(artR);if(relief(w,n)<w.sea+.12||w.sites.some(s=>s.normal.dot(n)>.986)||fbm(n.x*8+w.seed,n.y*8,n.z*8)<.43)continue;place(11,n,.43+artR()*.68,artR()*6.28,-.015)}
  w.props=new T.Group();scene.add(w.props);for(const {o,matrices} of instances.values()){const mesh=new T.InstancedMesh(o.geometry,o.material,matrices.length);for(let i=0;i<matrices.length;i++)mesh.setMatrixAt(i,matrices[i]);mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.castShadow=mesh.receiveShadow=true;w.props.add(mesh)}
  return w}

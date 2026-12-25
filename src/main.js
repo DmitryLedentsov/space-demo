@@ -5,7 +5,7 @@ import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {V,clamp,mix,smooth,glowTexture,retroGrid} from './util.js?v=4';
-import {worlds as defs,createWorld,altitude,surface,relief} from './world.js?v=5';
+import {worlds as defs,createWorld,altitude,surface,relief} from './world.js?v=10';
 import {createShip,createSky,createEffects} from './visuals.js?v=7';
 
 import {createAstronaut} from './astronaut.js?v=8';
