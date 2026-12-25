@@ -45,7 +45,7 @@ export function shipExtent(n){let d=0;for(const [x,y,z] of HULL)d=Math.max(d,x*M
 
 // Player intent is transient, not a stored throttle. Both the velocity servo
 // and direct-thrust mode use bounded accelerations and leave gravity in physics.
-export const PILOT={forward:32,boost:61,reverse:14,strafe:18,vertical:15,groundSpeed:9,groundLift:5,accel:30,brake:48,verticalAccel:18,verticalBrake:26,response:.30,stopResponse:.22};
+export const PILOT={forward:32,boost:61,reverse:14,strafe:18,vertical:15,groundSpeed:9,groundLift:5,accel:14,brake:18,verticalAccel:10,verticalBrake:13,response:.72,stopResponse:.66,forceResponse:.16};
 const sat=v=>clamp(v,0,1);
 export function pilotIntent(forward,right,up,input,groundMix=0){
  const k=sat(groundMix),boost=input.boost?PILOT.boost:PILOT.forward;
@@ -76,4 +76,17 @@ export function pilotForce(v,target,normal,gravity,health,input={}){
  const verticalCap=(!moving&&input.assist!==false?PILOT.verticalBrake:PILOT.verticalAccel)*lift*(input.assist===false?1:Math.abs(vertical)>.001?.3+.7*assist:assist);
  const av=clamp(vn,-verticalCap,verticalCap);
  return {x:horizontal.x+normal.x*av,y:horizontal.y+normal.y*av,z:horizontal.z+normal.z*av,power:sat(Math.hypot(horizontal.x,horizontal.y,horizontal.z)/PILOT.accel),liftPower:sat(Math.max(0,av)/PILOT.verticalAccel)};
+}
+
+
+// Engine spool: force is continuous across input changes, and damage limits
+// apply immediately, even if the previous frame commanded full power.
+export function smoothPilotForce(previous,target,normal,health,dt,input={}){
+ if(input.parked||input.cut)return {x:0,y:0,z:0};
+ const k=1-Math.exp(-Math.max(0,dt)/PILOT.forceResponse);
+ const x=previous.x+(target.x-previous.x)*k,y=previous.y+(target.y-previous.y)*k,z=previous.z+(target.z-previous.z)*k;
+ const v=x*normal.x+y*normal.y+z*normal.z;
+ const horizontal=limit(x-v*normal.x,y-v*normal.y,z-v*normal.z,PILOT.brake*sat(health.engine));
+ const av=clamp(v,-PILOT.verticalBrake*sat(health.lift),PILOT.verticalBrake*sat(health.lift));
+ return {x:horizontal.x+normal.x*av,y:horizontal.y+normal.y*av,z:horizontal.z+normal.z*av};
 }

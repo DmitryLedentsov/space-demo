@@ -15,9 +15,9 @@ Production: `npm run build`. Docker: `docker compose up -d --build` (внутр�
 
 ## Управление
 
-Старт на поверхности. Клик по миру захватывает мышь (Esc освобождает); если Pointer Lock недоступен, обзор перетаскиванием. Мышь непосредственно вращает камеру. W/S — вперёд/назад, A/D — боковое движение, Space — подъём, Ctrl/X — снижение, Shift — форсаж. Отпущенные клавиши задают нулевую целевую скорость: Flight Assist плавно тормозит в пределах мощности двигателей. Вблизи поверхности горизонтальное движение плавно переходит в касательную плоскость, скорость уменьшается; для посадки достаточно снижаться до контакта. Отдельного режима и сохранённой тяги нет.
+Старт на поверхности. Клик по миру захватывает мышь (Esc освобождает); если Pointer Lock недоступен, обзор перетаскиванием. Мышь вращает камеру по локальным осям с коротким сглаживанием. Q/E — свободный крен камеры на 360°, без возврата к горизонту. W/S — вперёд/назад, A/D — боковое движение, Space — подъём, Ctrl/X — снижение, Shift — форсаж. Отпущенные клавиши задают нулевую целевую скорость: Flight Assist плавно тормозит в пределах мощности двигателей. Вблизи поверхности горизонтальное движение плавно переходит в касательную плоскость, скорость уменьшается; для посадки достаточно снижаться до контакта. Отдельного режима и сохранённой тяги нет.
 
-ЛКМ/Z — плазменная пушка, ПКМ — свободный обзор (направление движения сохраняется до отпускания, без сброса ракурса), Q/E — крен, стрелки — резервное управление обзором, T — Flight Assist (без него корабль дрейфует). Колесо — масштаб, J — вызвать три корабля патруля, 1–3 — выбрать планету, Esc — снять цель.
+ЛКМ/Z — плазменная пушка, ПКМ — свободный обзор (направление движения сохраняется до отпускания, без сброса ракурса), Q/E — крен камеры, стрелки — резервное управление обзором, T — Flight Assist (без него корабль дрейфует). Колесо — масштаб, J — вызвать три корабля патруля, 1–3 — выбрать планету, Esc — снять цель.
 
 F — выйти из остановившегося корабля или вернуться рядом с ним. В скафандре WASD — ход относительно камеры, Space — прыжок, Shift — бег. L — фонарик. V — графический пресет, C — камера, G — качество, H — HUD, M — звук, R — сброс.
 
@@ -39,7 +39,7 @@ The supplied FBX astronaut is converted to a compact 770-triangle mesh (original
 
 ### Camera-relative flight
 
-The camera owns yaw and pitch independently of the hull and never inherits bank or velocity. Player intent is transient in the camera frame; a bounded velocity servo supplies acceleration, with limited gravity compensation and distinct horizontal/vertical engine capacity. Parked ships use contact physics rather than hovering. Near terrain movement blends toward a local tangent frame; the hull levels only at low speed during active control. Flight Assist off removes velocity correction and gravity compensation. Damage reduces available force and can cause a fall. The old bot flight controller remains unchanged. EVA retains its own camera and gait.
+The camera owns a full quaternion orientation independently of the hull; mouse rotation and Q/E roll use local axes. The view and ship attitude have separate response rates. Engine force spools up/down, and render position interpolates between physics ticks. The camera boom contracts at terrain contact and recovers smoothly. Player intent is transient in the camera frame; a bounded velocity servo supplies acceleration, with limited gravity compensation and distinct horizontal/vertical engine capacity. Parked ships use contact physics rather than hovering. Near terrain movement blends toward a local tangent frame; the hull levels only at low speed during active control. Flight Assist off removes velocity correction and gravity compensation. Damage reduces available force and can cause a fall. The old bot flight controller remains unchanged. EVA retains its own camera and gait.
 
 ### Optical refinement
 
