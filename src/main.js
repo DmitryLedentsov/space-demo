@@ -202,7 +202,7 @@ function step(dt){
    let roll=-side*1.45;
    if(!side&&stabilize&&viewReady){
     bankUp.copy(flightUp);tangent(bankUp,heading);const bankError=Math.atan2(tmp.crossVectors(up,bankUp).dot(heading),clamp(up.dot(bankUp),-1,1));
-    roll=clamp(-bankError*2.4-yaw*.62,-1.25,1.25);
+    roll=clamp(-bankError*2.4+yaw*.62,-1.25,1.25);
    }
    angularRate.x=approach(angularRate.x,pitch*rateScale,dt,.13);angularRate.y=approach(angularRate.y,yaw*rateScale,dt,.13);angularRate.z=approach(angularRate.z,roll*rateScale,dt,.17);
    integrateAttitude(ship.root.quaternion,angularRate,dt);updateBodyAxes();
