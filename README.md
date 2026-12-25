@@ -4,6 +4,8 @@
 
 ## Запуск
 
+GitHub Pages: Settings → Pages → Deploy from a branch → master / (root). Сборка не требуется: браузер загружает Three.js r170 и addons через закреплённый CDN import map. [Открыть демо](https://dmitryledentsov.github.io/space-demo/). Для запуска с CDN необходим доступ к cdn.jsdelivr.net.
+
 ```sh
 npm install
 npm run dev
