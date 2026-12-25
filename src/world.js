@@ -1,14 +1,44 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {V,clamp,mix,smooth,rng,direction,noise,fbm,texture,mat,basic,box,cyl,ico,sphere,mesh,beam,align,sprite} from './util.js?v=4';
+import {V,clamp,mix,smooth,rng,direction,noise,fbm,texture,mat,basic,box,cyl,ico,sphere,mesh,beam,align,sprite} from './util.js?v=9';
+
+import {createMossLibrary,mossGroundTexture} from './moss_assets.js?v=9';
 
 export const worlds=[
  {name:'РЖАВЧИНА',caption:'Заброшенный промышленный узел',center:[0,0,0],radius:64,seed:181,base:0x9b6243,low:0x624b3c,high:0xb6a079,sky:0x9a735b,water:0x303f3c,kind:'rust'},
- {name:'МХАРЬ',caption:'Биологическая зона / сигнал не установлен',center:[105,7,-315],radius:52,seed:951,base:0x5d7150,low:0x334a43,high:0x9b9570,sky:0x739c79,water:0x233d3a,kind:'moss'},
+ {name:'МХАРЬ',caption:'Биологическая зона / сигнал не установлен',center:[105,7,-315],radius:52,seed:951,base:0x829966,low:0x567b68,high:0xc2b982,sky:0x86a696,water:0x376f72,kind:'moss'},
  {name:'ТИХИЙ',caption:'Ледяной спутник / станция 04',center:[-224,24,-189],radius:41,seed:713,base:0x85969a,low:0x4c616d,high:0xc2c5bd,sky:0x759db3,water:0x344c62,kind:'ice'}
 ];
+
+const MOSS_SITES=[
+ {name:'Станция «Самовар»',n:[0,.965,-.26],height:1.55,type:'home'},
+ {name:'Сад янтарных фонарей',n:[.84,.18,.51],height:.45,type:'garden'},
+ {name:'Затонувшая обсерватория',n:[-.76,.12,-.64],height:.65,type:'scanner'},
+ {name:'Тихая роща',n:[.04,-.91,.41],height:.85,type:'grove'}
+].map(s=>{const n=V(...s.n).normalize(),u=V(0,0,1).cross(n).normalize(),v=n.clone().cross(u).normalize();return {...s,n,u,v}});
+function mossDistance(w,n,s){return w.radius*Math.sqrt(Math.max(0,2*(1-n.dot(s.n))))}
+function mossLocal(w,n,s){return [n.dot(s.u)*w.radius,n.dot(s.v)*w.radius]}
+function mossRelief(w,n,a,b,c){
+ let h=(a-.52)*7.2+(b-.5)*2.8+Math.pow(smooth(.52,.79,a),1.6)*7+(c-.5)*.24-.12;
+ // Continuous shallow hollows and broad, gently shaped hills.
+ for(const site of MOSS_SITES){const d=mossDistance(w,n,site);if(d<20){const k=1-smooth(8,19,d);const [x,z]=mossLocal(w,n,site);const shape=site.height+.28*Math.sin(x*.15)*Math.cos(z*.18);h=mix(h,shape,k)}}
+ return h;
+}
+function mossColor(w,n,h,c){
+ const shore=1-smooth(w.sea+.08,w.sea+.85,h);
+ c.lerp(new T.Color(0x9b9d77),shore*.64);
+ for(const site of MOSS_SITES){
+  const d=mossDistance(w,n,site);if(d>18)continue;const [x,z]=mossLocal(w,n,site);
+  const trail=1-smooth(.62,1.5,Math.abs(x-.55*Math.sin(z*.28)));
+  const length=1-smooth(10,15,Math.abs(z));
+  const clearing=1-smooth(2.2,4.4,Math.hypot(x,z));
+  c.lerp(new T.Color(0xc3b28a),Math.max(trail*length,clearing*.55)*.76);
+ }
+}
+
 export function relief(w,n){const s=w.seed*.031,x=n.x,y=n.y,z=n.z;
  const a=fbm(x*3.1+s,y*3.1,z*3.1),b=fbm(x*7.7,y*7.7+s,z*7.7),c=noise(x*22+s,y*22,z*22);
+ if(w.kind==='moss')return mossRelief(w,n,a,b,c);
  const mountain=Math.pow(smooth(.44,.77,a),1.55)*(w.kind==='ice'?12:15);
  return (a-.52)*10+(b-.5)*5+mountain+(c-.5)*.8;
 }
@@ -51,15 +81,63 @@ function tree(g,M,r,kind){const h=2.7+r()*2.2;beam(g,V(0,0,0),V(.15,h*.66,0),.16
 }
 function mushroom(g,M,r){const h=1.5+r()*2.5;mesh(g,cyl(.13,.25,h,7),M.bark,0,h*.5,0,0,0,.08);const cap=mesh(g,sphere(1,8),M.cap,.1,h,0);cap.scale.set(h*.61,h*.23,h*.61);const rim=mesh(g,cyl(h*.61,h*.54,.12,12),M.green,.1,h-.11,0);rim.material=M.green;}
 function crystal(g,M,r){for(let i=0;i<3;i++){const h=1+r()*2.4,o=mesh(g,cyl(.04,.45,h,5),M.glass,(r()-.5),h*.43,(r()-.5),r()*.4,0,r()*.3-.15);o.material=M.glass}}
-export function createWorld(scene,def,glow){const w={...def,center:V(...def.center),sea:def.kind==='ice'?-2.0:-1.6,sites:[],vents:[],beacons:[],obstacles:[]};const r=rng(w.seed),R=w.radius;
- const geo=new T.SphereGeometry(R,144,96),p=geo.attributes.position,cols=new Float32Array(p.count*3),c=new T.Color(),base=new T.Color(w.base),low=new T.Color(w.low),high=new T.Color(w.high);for(let i=0;i<p.count;i++){const n=V().fromBufferAttribute(p,i).normalize(),h=relief(w,n);p.setXYZ(i,n.x*(R+h),n.y*(R+h),n.z*(R+h));const b=fbm(n.x*19+w.seed,n.y*19,n.z*19);c.copy(base).lerp(low,(1-smooth(.19,.49,b))*.72).lerp(high,smooth(.49,.81,b)*.7+smooth(1,9,h)*.15);c.multiplyScalar(.84+.23*noise(n.x*91,n.y*91,n.z*91));cols.set([c.r,c.g,c.b],i*3)}geo.setAttribute('color',new T.BufferAttribute(cols,3));geo.computeVertexNormals();
+export function createWorld(scene,def,glow){const w={...def,center:V(...def.center),sea:def.kind==='ice'?-2.0:-1.6,sites:[],vents:[],beacons:[],obstacles:[],lanterns:[],spawn:null};const r=rng(w.seed),R=w.radius;
+ const geo=new T.SphereGeometry(R,w.kind==='moss'?240:144,w.kind==='moss'?160:96),p=geo.attributes.position,cols=new Float32Array(p.count*3),c=new T.Color(),base=new T.Color(w.base),low=new T.Color(w.low),high=new T.Color(w.high);for(let i=0;i<p.count;i++){const n=V().fromBufferAttribute(p,i).normalize(),h=relief(w,n);p.setXYZ(i,n.x*(R+h),n.y*(R+h),n.z*(R+h));const b=fbm(n.x*19+w.seed,n.y*19,n.z*19);c.copy(base).lerp(low,(1-smooth(.19,.49,b))*.72).lerp(high,smooth(.49,.81,b)*.7+smooth(1,9,h)*.15);c.multiplyScalar(.92+.15*noise(n.x*91,n.y*91,n.z*91));if(w.kind==='moss')mossColor(w,n,h,c);cols.set([c.r,c.g,c.b],i*3)}geo.setAttribute('color',new T.BufferAttribute(cols,3));geo.computeVertexNormals();
  const detail=texture(w.seed,'#b9b1a2');detail.repeat.set(28,14);
- const terrain=new T.Mesh(geo,mat(0xffffff,{vertexColors:true,map:detail,roughness:.98}));terrain.position.copy(w.center);terrain.receiveShadow=true;terrain.castShadow=false;scene.add(terrain);w.terrain=terrain;
- const water=new T.Mesh(new T.SphereGeometry(R+w.sea,96,64),mat(w.water,{roughness:.95,metalness:0}));water.position.copy(w.center);water.receiveShadow=true;scene.add(water);w.water=water;
+ const terrain=new T.Mesh(geo,mat(0xffffff,{vertexColors:true,map:detail,roughness:.98}));if(w.kind==='moss')mossGroundTexture(terrain.material);terrain.position.copy(w.center);terrain.receiveShadow=true;terrain.castShadow=false;scene.add(terrain);w.terrain=terrain;
+ const water=new T.Mesh(new T.SphereGeometry(R+w.sea,128,80),mat(w.water,{roughness:.80,metalness:.08}));water.position.copy(w.center);water.receiveShadow=true;scene.add(water);w.water=water;
  // Atmosphere is composited from scene depth by SpaceOptics.
- const M=makeMaterials(w);const templates=[rock,tree,w.kind==='moss'?mushroom:crystal,shack,factory,tank,tower,dish].map((fn,i)=>{const g=new T.Group();fn(g,M,r,w.kind);return batch(g)});
- const instances=new Map();const temp=new T.Object3D();
- function place(id,n,scale=1,angle=r()*6.28,offset=0){const pos=surface(w,n,offset);temp.position.copy(pos);align(temp,n,angle);temp.scale.setScalar(scale);temp.updateMatrix();for(const o of templates[id].children){const key=o.uuid;if(!instances.has(key))instances.set(key,{o,matrices:[]});instances.get(key).matrices.push(temp.matrix.clone())}return pos}
+ const M=w.kind==='moss'?null:makeMaterials(w);const templates=w.kind==='moss'?[]:[rock,tree,crystal,shack,factory,tank,tower,dish].map((fn,i)=>{const g=new T.Group();fn(g,M,r,w.kind);return batch(g)});
+ const moss=w.kind==='moss'?createMossLibrary():null;const instances=new Map();const temp=new T.Object3D();
+ function sector(n){const a=[Math.abs(n.x),Math.abs(n.y),Math.abs(n.z)],axis=a.indexOf(Math.max(...a)),b=(axis+1)%3,c=(axis+2)%3;return axis*8+(n.getComponent(axis)<0?4:0)+(n.getComponent(b)<0?2:0)+(n.getComponent(c)<0?1:0)}
+ function place(id,n,scale=1,angle=r()*6.28,offset=0){const pos=surface(w,n,offset);temp.position.copy(pos);align(temp,n,angle);temp.scale.setScalar(scale);temp.updateMatrix();for(const o of (typeof id==='string'?moss[id]:templates[id]).children){const key=typeof id==='string'?o.uuid+':'+sector(n):o.uuid;if(!instances.has(key))instances.set(key,{o,matrices:[],height:0});const entry=instances.get(key);entry.matrices.push(temp.matrix.clone());if(typeof id==='string')entry.height=Math.max(entry.height,moss[id].userData.height*scale)}return pos}
+
+ if(moss){
+  const occupied=[];const randomOf=a=>a[Math.floor(r()*a.length)];
+  function put(id,n,scale=1,angle=r()*6.28,force=false){
+   const spec=moss[id].userData,pos=surface(w,n),rr=spec.radius*scale;
+   if(!force&&spec.solid&&occupied.some(o=>o.p.distanceToSquared(pos)<(rr+o.r+.38)**2))return false;
+   place(id,n,scale,angle,-.035);
+   if(spec.solid){occupied.push({p:pos,r:rr});if(spec.height*scale>.65)w.obstacles.push({pos:pos.clone(),normal:n.clone(),radius:rr,height:spec.height*scale})}
+   return true;
+  }
+  function lantern(n,s=1){if(!put('path_lantern',n,s,0,true))return;const p=surface(w,n,1.55*s);w.lanterns.push({pos:p,color:0xffcb82});sprite(scene,glow,0xffc079,1.2*s,p.x,p.y,p.z,.26)}
+  function flowerLight(n,s=1){const p=surface(w,n,.25*s);sprite(scene,glow,0xe9ce87,.48*s,p.x,p.y,p.z,.18)}
+  for(const [i,site] of MOSS_SITES.entries()){
+   const n=site.n,near=(x,z)=>n.clone().addScaledVector(site.u,x/R).addScaledVector(site.v,z/R).normalize();
+   w.sites.push({normal:n,pos:surface(w,n),name:site.name});
+   if(i===0)w.spawn={normal:near(0,8.5),look:n.clone()};
+   const layouts={
+    home:[['samovar_habitat',-3,-3,1.25,.25],['survey_console',2.4,-1.7,1,.1],['supply_crate',-5.3,-.4,.95,1.2],['supply_crate',-4.1,1.0,.73,.6],['broken_scanner',4.9,-6,.62,.8],['boardwalk',-1.6,-.6,.7,1.57]],
+    garden:[['amber_cap',-4,-3,1.65,.2],['jade_bell',4,-4,1.4,.6],['amber_cap',3.3,1.7,1.2,1.4],['rose_shelf',-3,4,1.8,.4],['survey_console',2,-1.5,.75,0],['sailwood',-6,1,1.2,.9]],
+    scanner:[['broken_scanner',0,-3,1.5,.2],['samovar_habitat',-5,1,.85,1.2],['supply_crate',3.3,1.8,1,.4],['survey_console',4.7,-1.7,1,0]],
+    grove:[['sailwood',-4,-3,1.5,.4],['ribbon_willow',4,-2,1.45,.8],['seed_spire',3,4,1.2,1.8],['amber_cap',-4,4,1.2,0],['survey_console',0,-1.5,.6,1.3]]
+   };
+   for(const [id,x,z,scale,angle] of layouts[site.type])put(id,near(x,z),scale,angle,true);
+   if(site.type!=='grove')for(const [x,z] of [[-1.9,5.5],[1.9,5.5],[-1.9,1.8],[1.9,-5.5]])lantern(near(x,z),.80+r()*.2);
+   // Clumps around the perimeter, leaving a clear trail and usable landing space.
+   for(let j=0;j<82;j++){
+    const a=r()*6.28,d=5.5+r()*11,x=Math.cos(a)*d,z=Math.sin(a)*d;if(Math.abs(x)<2.1&&Math.abs(z)<12)continue;const q=near(x,z),h=relief(w,q);if(h<w.sea+.1)continue;
+    const id=randomOf(j%3===0?['sailwood','ribbon_willow','copper_sapling','amber_cap','jade_bell','seed_spire']:['fern','sedge','lantern_bloom','flat_stone','rose_shelf']);
+    const scale=.53+r()*.65;if(put(id,q,scale)&&id==='lantern_bloom'&&j%9===0)flowerLight(q,scale);
+   }
+  }
+  // Patch-based biomes. Large props stay separated; understory is clustered.
+  for(let i=0;i<1900;i++){
+   const n=direction(r),h=relief(w,n);if(h<w.sea+.12||MOSS_SITES.some(s=>mossDistance(w,n,s)<17))continue;
+   const zone=fbm(n.x*6+31,n.y*6,n.z*6),wet=1-smooth(w.sea+.2,w.sea+1.6,h);
+   const roll=r();let id;
+   if(roll<.15&&zone>.43)id=randomOf(['sailwood','ribbon_willow','copper_sapling']);
+   else if(roll<.31&&zone>.36)id=randomOf(wet>.4?['jade_bell','rose_shelf','seed_spire']:['amber_cap','rose_shelf','seed_spire']);
+   else if(roll<.49)id=randomOf(['moss_boulder','basalt_shard','flat_stone']);
+   else id=randomOf(wet>.4?['sedge','lantern_bloom','fern']:['fern','sedge','flat_stone']);
+   if(zone<.30&&r()<.65)continue;
+   const scale=id==='sailwood'||id==='ribbon_willow'?.73+r()*.55:.46+r()*.72;
+   if(!put(id,n,scale))continue;
+   if((id==='amber_cap'||id==='jade_bell')&&r()<.10){w.vents.push({pos:surface(w,n,2.1*scale),up:n.clone(),kind:'spore'});const u=V(0,1,0).cross(n).normalize();for(let j=0;j<3;j++){const q=n.clone().addScaledVector(u,(j-1)*.025).normalize();put('rose_shelf',q,.25+r()*.25)}}
+  }
+ }else{
+
  // Structured locations with radial tangent coordinates, authored arrangement and nearby clutter.
  const start=V(0,.965,-.26).normalize();const siteDirs=[start,direction(r),direction(r),direction(r),direction(r)];
  for(let i=0;i<siteDirs.length;i++){let n=siteDirs[i];for(let j=0;j<20&&i!==0&&relief(w,n)<w.sea+.3;j++)n=direction(r);const u=V(0,0,1).cross(n).normalize(),v=n.clone().cross(u).normalize();
@@ -70,5 +148,6 @@ export function createWorld(scene,def,glow){const w={...def,center:V(...def.cent
   for(let j=0;j<19;j++){const a=r()*6.28,d=10+r()*7,q=near(Math.cos(a)*d,Math.sin(a)*d);if(relief(w,q)>w.sea+.2)place(r()<.7?0:1,q,.3+r()*.55)}
  }
  for(let i=0;i<790;i++){const n=direction(r),h=relief(w,n);if(h<w.sea+.15||w.sites.some(s=>s.normal.dot(n)>.978))continue;const zone=fbm(n.x*8+w.seed,n.y*8,n.z*8);if(zone<.42&&r()<.75)continue;const id=r()<.45?0:w.kind==='moss'?(r()<.6?2:1):r()<.78?1:2;place(id,n,.43+r()*1.1);if(w.kind==='moss'&&id===2&&r()<.08)w.vents.push({pos:surface(w,n,2),up:n.clone(),kind:'spore'})}
- w.props=new T.Group();scene.add(w.props);for(const {o,matrices} of instances.values()){const mesh=new T.InstancedMesh(o.geometry,o.material,matrices.length);for(let i=0;i<matrices.length;i++)mesh.setMatrixAt(i,matrices[i]);mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.castShadow=mesh.receiveShadow=true;w.props.add(mesh)}
+ }
+ w.props=new T.Group();scene.add(w.props);for(const {o,matrices,height} of instances.values()){const mesh=new T.InstancedMesh(o.geometry,o.material,matrices.length);for(let i=0;i<matrices.length;i++)mesh.setMatrixAt(i,matrices[i]);mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.userData.castShadow=o.userData.castShadow!==false;mesh.userData.detailHeight=height;mesh.userData.spatialChunk=!!moss;mesh.castShadow=mesh.userData.castShadow;mesh.receiveShadow=true;w.props.add(mesh)}
  return w}
