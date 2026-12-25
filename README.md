@@ -17,15 +17,15 @@ Production: `npm run build`. Docker: `docker compose up -d --build` (внутр�
 
 - Space — главный реактивный двигатель по локальной оси +Y корпуса. W/S или ↑/↓ — тангаж вокруг локальной X, A/D — рысканье вокруг Y, Q/E — крен вокруг Z. Можно сделать полный оборот по каждой оси. Отпускание клавиш не возвращает корпус в исходное положение.
 - Shift + Space — форсаж; Ctrl или X — немедленная отсечка тяги. Для торможения вручную разверните ось тяги против скорости и включите двигатель. T — SAS (только гашение угловых скоростей, не наведение); при выключенном SAS сохраняется вращение.
-- F — выйти из остановившейся на поверхности гравицапы, F рядом с кораблём — вернуться. В скафандре W/S — ходьба, A/D — поворот, Q/E — боковой шаг, Space — прыжок, Shift — бег.
+- F — выйти из остановившейся на поверхности гравицапы, F рядом с кораблём — вернуться. В скафандре WASD — ход относительно камеры (Q/E также боковой ход), персонаж плавно поворачивается в направлении движения, Space — прыжок, Shift — бег. Камера пешего режима ориентируется по местной вертикали независимо от посадки, при возвращении в корабль восстанавливается предыдущий полётный ракурс.
 - 1–3 или кнопки навигации — выбор цели (расстояние и угол между тягой и направлением на центр цели), Escape — снять цель. Автоматического разворота/полёта нет.
-- Перетаскивание мышью — независимая орбитальная камера, колесо — масштаб. Камера не наследует вращение корабля или радиальную вертикаль планеты. R — вернуться к старту.
+- Перетаскивание мышью — независимая орбитальная камера, колесо — масштаб. В полёте камера не наследует вращение корабля или радиальную вертикаль планеты; в EVA использует отдельный касательный базис. R — вернуться к старту.
 - H — скрыть HUD, G — переключить PSX 420p/280p, M — синтезированный звук.
 - Для сенсорного управления предусмотрены кнопки вращения, тяги, отсечки и выхода.
 
 ## Устройство
 
-Three.js r170 и Vite. Вся геометрия, текстуры, небо и эффекты созданы кодом, без загрузки сторонних игровых ассетов. Сферический рельеф — детерминированный 3D-шум; суммарное притяжение всех тел, инерция, запаздывающая тяга, сопротивление атмосферы и контактные импульсы при посадке; ориентация корабля интегрируется кватернионом из локальных угловых скоростей, камера использует фиксированный мировой базис. Модели построек и растительности объединены по материалам и инстансируются. Свет — общее солнце, локальная карта теней, приглушённый HDR bloom, PSX-растр, Bayer dithering, 5-битный цвет и привязка вершин к сетке. Дым, искры, пыль и плазма используют ограниченные пулы частиц.
+Three.js r170 и Vite. Окружение, корабль, небо и эффекты созданы кодом; космонавт использует предоставленный FBX. Сферический рельеф — детерминированный 3D-шум; суммарное притяжение всех тел, инерция, запаздывающая тяга, сопротивление атмосферы и контактные импульсы при посадке; ориентация корабля интегрируется кватернионом из локальных угловых скоростей, камера использует фиксированный мировой базис. Модели построек и растительности объединены по материалам и инстансируются. Свет — общее солнце, локальная карта теней, приглушённый HDR bloom, PSX-растр, Bayer dithering, 5-битный цвет и привязка вершин к сетке. Дым, искры, пыль и плазма используют ограниченные пулы частиц.
 
 `src/util.js` — геометрия, шум, текстуры; `src/world.js` — планеты и объекты; `src/visuals.js` — корабль и VFX; `src/physics.js` — гравитация, интегрирование и контактные импульсы; `src/astronaut.js` — космонавт; `src/main.js` — управление, камера, рендер, UI и звук. `window.__spaceDemo.getState()` — диагностическое состояние.
 
@@ -37,8 +37,12 @@ V — PSX, PSX + диорама, PSX + макро, PSX + сумерки. G — �
 
 ### Model asset and render recovery
 
-The supplied FBX astronaut is converted to a compact 770-triangle mesh (original topology and UV layout, millimetre positions, 128×128 basecolor). `assets/astronaut.geom.bin` is deflate-compressed and loaded by `src/astronaut_asset.js`. Source mesh is unrigged; walking uses a small procedural vertex deformation. A procedural astronaut remains available if asset loading fails. The standard PSX path is independent of the optional depth-of-field target, and on a failed post-process the renderer falls back to baseline PSX or direct rendering. `window.__spaceDemo.getState()` includes `astronautAsset` and `renderFallback`.
+The supplied FBX astronaut is converted to a compact 770-triangle mesh (original topology and UV layout, millimetre positions, 128×128 basecolor). `assets/astronaut.geom.bin` is deflate-compressed and loaded by `src/astronaut_asset.js`. Source mesh is unrigged; it now has a 15-bone runtime skeleton, normalized per-vertex skinning weights and a two-bone IK leg solver. Gait phase is driven by actual speed and stance/swing, with terrain-height correction, run blending, idle breathing/head motion, jump and landing poses. A procedural astronaut remains available if asset loading fails. The standard PSX path is independent of the optional depth-of-field target, and on a failed post-process the renderer falls back to baseline PSX or direct rendering. `window.__spaceDemo.getState()` includes `astronautAsset` and `renderFallback`.
 
 ### Free-flight attitude
 
-No radial attitude target, Euler-angle return spring, automatic retrograde alignment, or autopilot. Gravity affects translation only. Angular acceleration and bounded local rates model attitude control; SAS is optional rate damping, enabled by default. Contact uses the support extent of an approximate hull transformed into the ground-normal frame. This is not a full rigid-body inertia tensor or collision-torque simulation. EVA retains its local radial walking frame; the flight camera does not use it to rotate the view.
+No radial attitude target, Euler-angle return spring, automatic retrograde alignment, or autopilot. Gravity affects translation only. Angular acceleration and bounded local rates model attitude control; SAS is optional rate damping, enabled by default. Contact uses the support extent of an approximate hull transformed into the ground-normal frame. This is not a full rigid-body inertia tensor or collision-torque simulation. EVA has its own camera-relative movement and parallel-transported radial camera frame; flight camera remains independent.
+
+### Optical refinement
+
+Diorama and macro reduce the depth-of-field radius, preserve very distant terrain detail and fade background blur out at higher camera altitude (12–48 m). Twilight retains its previous optical formula and parameters. The Last Summer's `character_motion.js` provided the stance/swing and speed-based gait reference; `idle_animation.js` the separation of idle activity. Skinning follows the standard Three.js SkinnedMesh/Bone/Skeleton model.

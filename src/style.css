@@ -5,3 +5,5 @@
 .actions{flex-wrap:wrap;max-width:min(550px,calc(100vw - 270px))}.actions button:disabled{opacity:.42;cursor:default}#look{color:#e2d2a7}@media(pointer:coarse){.actions{max-width:175px;flex-direction:column;align-items:flex-end}.status{bottom:165px}.actions button{font-size:9px;padding:4px 6px}}@media(max-width:600px) and (pointer:fine){.actions{max-width:calc(100vw - 185px)}}
 
 #sas{color:#c6cda8}.touch-side div{justify-content:center}
+
+.eva-mode .flight-only{display:none}

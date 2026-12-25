@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {V,mat,mesh,box,cyl,texture,clamp} from './util.js?v=4';
-import {loadAstronautAsset} from './astronaut_asset.js?v=6';
+import {loadAstronautAsset} from './astronaut_asset.js?v=8';
 
 // Painted low-res fabric, seams and worn panels rather than voxel blocks.
 function suitTexture(){
@@ -69,8 +69,8 @@ export function createAstronaut(scene){
  }
  loadAstronautAsset(root).then(model=>{asset=model;assetStatus='loaded';body.visible=false;asset.setFlashlight(torch);console.info('User FBX astronaut loaded: 770 triangles');}).catch(error=>{assetStatus='fallback';console.warn('Astronaut asset unavailable, using procedural backup',error)});
  let time=0;
- function update(dt,speed){
-  if(asset){asset.update(dt,speed);return;}
+ function update(dt,speed,options={}){
+  if(asset){asset.update(dt,speed,options);return;}
   const amp=clamp(speed/2.5)*.62;time+=dt*(2+speed*2.7);body.position.y=-Math.abs(Math.sin(time))*.025*amp;body.rotation.z=Math.sin(time)*amp*.035;
   for(let i=0;i<2;i++){const a=Math.sin(time+i*Math.PI)*amp;arms[i].arm.rotation.x=a*.68;arms[i].fore.rotation.x=-.13-Math.max(0,-a)*.48;legs[i].leg.rotation.x=-a;legs[i].shin.rotation.x=Math.max(0,a)*.85}
  }
