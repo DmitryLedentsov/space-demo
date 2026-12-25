@@ -1,23 +1,25 @@
 import * as T from 'three';
 import {V,clamp,mix,smooth,rng,direction,texture,mat,basic,box,cyl,ico,sphere,mesh,beam,sprite} from './util.js?v=4';
 
-export function createShip(scene,glow){const root=new T.Group();scene.add(root);const model=new T.Group();root.add(model);const tex=texture(126,'#b4a893',true);const shell=mat(0xafa083,{map:tex,metalness:.45,roughness:.65}),rust=mat(0x986047,{map:tex,metalness:.35}),dark=mat(0x353c3a,{map:tex,metalness:.5}),trim=mat(0x7d8171,{map:tex,metalness:.55}),window=mat(0x233d44,{roughness:.23,metalness:.7,emissive:0x173d41,emissiveIntensity:.75}),light=mat(0xffcd86,{emissive:0xff9d42,emissiveIntensity:3.3}),green=mat(0x76b8a4,{emissive:0x64e0c3,emissiveIntensity:2});
- const bodyGeo=new T.LatheGeometry([new T.Vector2(0,-.55),new T.Vector2(.65,-.55),new T.Vector2(1.13,-.29),new T.Vector2(1.35,.04),new T.Vector2(1.27,.28),new T.Vector2(.9,.51),new T.Vector2(.61,.55),new T.Vector2(0,.55)],16);
- const body=mesh(model,bodyGeo,shell);body.scale.set(1,1,1.22);mesh(model,cyl(1.34,1.23,.12,16),rust,0,.03,0).scale.z=1.22;
- const cap=mesh(model,sphere(.78,16),dark,0,.5,-.35);cap.scale.set(.91,.67,1.12);mesh(model,sphere(.72,16),window,0,.59,-.41).scale.set(.91,.62,1.12);
- for(const x of [-.36,.36])beam(model,V(x,.55,-1.02),V(x*.62,1.04,-.36),.035,trim,5);beam(model,V(-.55,.63,-.85),V(.55,.63,-.85),.045,trim,6);
- mesh(model,box(.57,.48,.11),rust,0,-.02,1.4);for(let i=0;i<5;i++)mesh(model,box(.06,.3,.04),dark,-.21+i*.105,-.02,1.47);
- for(let i=0;i<8;i++){const a=i*Math.PI/4;const o=mesh(model,box(.25,.13,.06),trim,Math.cos(a)*1.27,.19,Math.sin(a)*1.54);o.rotation.y=-a+Math.PI/2}
- const enginePositions=[];const flames=[],engineGlows=[];const flameGeo=new T.CylinderGeometry(.21,.045,1.7,12,1,true);flameGeo.translate(0,-.85,0);
- const flameMat=new T.ShaderMaterial({uniforms:{time:{value:0},power:{value:1}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform float time,power;varying vec2 vUv;void main(){float n=.72+.28*sin(vUv.x*37.+vUv.y*16.-time*23.);float a=pow(vUv.y,1.4)*n;vec3 c=mix(vec3(.15,.55,1.),vec3(2.,2.2,1.8),pow(vUv.y,5.));gl_FragColor=vec4(c,a*power*.78);}',transparent:true,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
- for(const sign of [-1,1]){mesh(model,box(.8,.2,.53),dark,sign*1.25,-.1,.38);const pod=mesh(model,cyl(.31,.43,.85,10),shell,sign*1.5,-.18,.38);mesh(model,cyl(.44,.44,.17,10),rust,sign*1.5,-.4,.38);mesh(model,cyl(.27,.34,.26,10),dark,sign*1.5,-.67,.38);mesh(model,cyl(.235,.235,.045,12),green,sign*1.5,-.81,.38);
-  const p=V(sign*1.5,-.84,.38);enginePositions.push(p);const flame=new T.Mesh(flameGeo,flameMat);flame.position.copy(p);model.add(flame);flames.push(flame);engineGlows.push(sprite(model,glow,0x68c8ff,1.6,p.x,p.y-.1,p.z,0));
-  mesh(model,box(.2,.15,.22),sign<0?light:green,sign*1.1,.25,-.72);beam(model,V(sign*.72,-.36,.65),V(sign*.95,-.91,.73),.075,dark);mesh(model,box(.43,.11,.26),trim,sign*.95,-.91,.73);
- }
- beam(model,V(.42,.51,.73),V(.48,1.58,.81),.035,trim);mesh(model,sphere(.075,8),light,.48,1.58,.81);beam(model,V(-.7,.1,.76),V(-1.1,.8,1.05),.06,rust);mesh(model,box(.24,.18,.1),dark,-1.1,.8,1.05);
- const lamp=new T.PointLight(0xffb875,10,12,2);lamp.position.set(0,-.2,-1.4);root.add(lamp);let clock=0;
- function update(dt,power,bank){clock+=dt;model.rotation.set(0,0,0);model.position.y=Math.sin(clock*21)*.012*power;flameMat.uniforms.time.value=clock;flameMat.uniforms.power.value=power;for(let i=0;i<flames.length;i++){flames[i].visible=power>.015;engineGlows[i].material.opacity=power*.7;flames[i].scale.set(1+.12*Math.sin(clock*22+i),.18+power*1.1+.08*Math.sin(clock*33+i*2),1)}lamp.intensity=3+power*6;root.updateMatrixWorld(true)}
- return {root,model,enginePositions,update};
+import {attachShip} from './ship_asset.js?v=11';
+
+// Forward -Z, upper +Y. The imported asset is already normalized to this frame.
+export function createShip(scene,glow,variant=0){
+ const root=new T.Group(),model=new T.Group();scene.add(root);root.add(model);
+ const temporary=new T.Group();model.add(temporary);
+ const placeholder=mesh(temporary,box(1.3,.7,2.4),mat(0x9b7856),0,0,0);
+ mesh(temporary,box(4.5,.15,.65),mat(0x71624e),0,0,.1);
+ let assetStatus='loading';
+ attachShip(model,variant).then(()=>{temporary.visible=false;assetStatus='ready';temporary.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});model.remove(temporary)}).catch(e=>{assetStatus='error';console.error('Ship asset:',e)});
+ const enginePositions=[V(-1.494,.93,1.35),V(1.494,.93,1.35),V(0,.27,1.92)],exhaustDirection=V(0,0,1);
+ const engineFx=[],liftFx=[];const flareGeo=new T.CylinderGeometry(.19,.045,1,10,1,true);flareGeo.translate(0,-.5,0);
+ const jetMat=new T.ShaderMaterial({uniforms:{time:{value:0}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform float time;varying vec2 vUv;void main(){float a=pow(vUv.y,1.2)*(.73+.27*sin(vUv.x*35.+vUv.y*16.-time*32.));gl_FragColor=vec4(mix(vec3(.12,.48,1.2),vec3(2.4,2.,1.4),pow(vUv.y,5.)),a);}',transparent:true,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
+ function nozzle(p,d,arr){const g=new T.Group();g.position.copy(p);g.quaternion.setFromUnitVectors(V(0,-1,0),d);model.add(g);const flame=new T.Mesh(flareGeo,jetMat);g.add(flame);const halo=sprite(g,glow,0x68bfff,1.15,0,-.08,0,0);arr.push({g,flame,halo});}
+ for(const p of enginePositions)nozzle(p,exhaustDirection,engineFx);
+ for(const x of [-.65,.65])nozzle(V(x,-1.02,.1),V(0,-1,0),liftFx);
+ let time=0;
+ function update(dt,power,bank=0,lift=0){time+=dt;jetMat.uniforms.time.value=time;for(const [list,p] of [[engineFx,power],[liftFx,lift]])for(const {g,flame,halo} of list){g.visible=p>.015;flame.scale.set(1+.12*Math.sin(time*28),.25+p*2.15,1);halo.material.opacity=p*.8}root.updateMatrixWorld(true)}
+ return {root,model,enginePositions,exhaustDirection,update,get assetStatus(){return assetStatus}};
 }
 
 export function createSky(scene,glow){const r=rng(843),stars=new Float32Array(4200*3),sizes=new Float32Array(4200),colors=new Float32Array(4200*3);for(let i=0;i<sizes.length;i++){const d=direction(r).multiplyScalar(2600);stars.set([d.x,d.y,d.z],i*3);sizes[i]=r()<.018?1.5+r()*.8:.55+r()*.95;const tint=r();const v=.18+r()*.54;colors.set([v*(tint>.8?.65:1),v*(tint<.2?.74:1),v*(tint<.2?.55:1)],i*3)}
@@ -35,8 +37,8 @@ function pool(scene,count,kind){const geo=new T.BufferGeometry(),positions=new F
  return {emit,update};
 }
 export function createEffects(scene,ship,worlds){const smoke=pool(scene,500,'smoke'),sparks=pool(scene,650,'spark');const r=rng(377),p=V(),v=V(),up=V(),tmp=V();let exhaustCarry=0,dustCarry=0,ambientCarry=0,clock=0;
- function update(dt,state,height){clock+=dt;exhaustCarry+=dt*state.power*(20+state.power*65);while(exhaustCarry>=1){exhaustCarry--;const o=ship.enginePositions[Math.floor(r()*2)];p.copy(o);ship.model.localToWorld(p);up.set(0,-1,0).transformDirection(ship.model.matrixWorld);v.copy(up).multiplyScalar(3+r()*8+state.power*5).addScaledVector(state.velocity,1).add(direction(r).multiplyScalar(r()*1.2));sparks.emit(p,v,.24+r()*.44,.06+r()*.2,.36,.95,[.35+r()*.35,.72,1.4]);if(r()<.15&&state.near){smoke.emit(p,v.multiplyScalar(.32),.75+r()*.55,.23,.55,.18,[.35,.43,.47])}}
-  if(state.alt<12&&state.near&&state.thrustAxis.dot(state.up)>.25){dustCarry+=dt*state.power*(11+state.power*32)*(1-clamp(state.alt/12))*Math.max(0,state.thrustAxis.dot(state.up));while(dustCarry>=1){dustCarry--;p.copy(state.position).addScaledVector(state.up,-Math.max(1,state.alt-.23));v.copy(direction(r));v.addScaledVector(state.up,-v.dot(state.up)).multiplyScalar(2+r()*4).addScaledVector(state.up,.2+r()*.7);const c=state.near.kind==='ice'?[.59,.66,.68]:state.near.kind==='moss'?[.35,.43,.31]:[.5,.32,.21];smoke.emit(p,v,1.1+r()*1.4,.45+r()*.3,1.4,.42,c)}}else dustCarry=0;
+ function update(dt,state,height){clock+=dt;exhaustCarry+=dt*state.power*(20+state.power*65);while(exhaustCarry>=1){exhaustCarry--;const o=ship.enginePositions[Math.floor(r()*ship.enginePositions.length)];p.copy(o);ship.model.localToWorld(p);up.copy(ship.exhaustDirection||V(0,-1,0)).transformDirection(ship.model.matrixWorld);v.copy(up).multiplyScalar(3+r()*8+state.power*5).addScaledVector(state.velocity,1).add(direction(r).multiplyScalar(r()*1.2));sparks.emit(p,v,.24+r()*.44,.06+r()*.2,.36,.95,[.35+r()*.35,.72,1.4]);if(r()<.15&&state.near){smoke.emit(p,v.multiplyScalar(.32),.75+r()*.55,.23,.55,.18,[.35,.43,.47])}}
+  if(state.alt<12&&state.near&&state.liftPower>.015){dustCarry+=dt*state.liftPower*(11+state.liftPower*32)*(1-clamp(state.alt/12));while(dustCarry>=1){dustCarry--;p.copy(state.position).addScaledVector(state.up,-Math.max(1,state.alt-.23));v.copy(direction(r));v.addScaledVector(state.up,-v.dot(state.up)).multiplyScalar(2+r()*4).addScaledVector(state.up,.2+r()*.7);const c=state.near.kind==='ice'?[.59,.66,.68]:state.near.kind==='moss'?[.35,.43,.31]:[.5,.32,.21];smoke.emit(p,v,1.1+r()*1.4,.45+r()*.3,1.4,.42,c)}}else dustCarry=0;
   ambientCarry+=dt*13;while(ambientCarry>=1){ambientCarry--;if(!state.near)break;const w=state.near;const sites=w.vents;if(!sites.length)break;const e=sites[Math.floor(r()*sites.length)];if(e.pos.distanceToSquared(state.position)>95**2)continue;p.copy(e.pos).addScaledVector(direction(r),.2);v.copy(e.up).multiplyScalar(.65+r()*.6).addScaledVector(direction(r),.24);if(e.kind==='smoke')smoke.emit(p,v,4+r()*4,.6,1.15,.42,[.23,.24,.22]);else sparks.emit(p,v,2+r()*3,.16,.08,.56,[.34,.9,.42]);}
   if(state.near&&state.alt<24&&r()<dt*16){p.copy(state.position).addScaledVector(direction(r),3+r()*15);v.copy(state.up).multiplyScalar(.08+r()*.2);sparks.emit(p,v,2+r()*3,.045+r()*.07,0,.37,state.near.kind==='moss'?[.65,1,.48]:[.9,.7,.39])}
   for(const w of worlds)for(const b of w.beacons)b.sprite.material.opacity=.13+.63*Math.pow(.5+.5*Math.sin(clock*2.3+b.phase),8);

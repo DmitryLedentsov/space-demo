@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {inflateSync} from 'node:zlib';
+import {decodeShip} from '../src/ship_asset.js';
+import {FLIGHT,flightForce,landingForce,throttleStep,damageSystems,segmentHit,shipExtent} from '../src/flight.js';
+const f={x:0,y:0,z:-1},r={x:1,y:0,z:0},u={x:0,y:1,z:0},zero={x:0,y:0,z:0};
+test('ship original mesh and two material groups decode',()=>{const b=inflateSync(readFileSync(new URL('../assets/ship.geom.bin',import.meta.url)));const d=decodeShip(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));assert.equal(d.index.length/3,3952);assert.equal(d.p.length/3,4409);assert.ok(d.a>0&&d.b>0);assert.ok(d.p.every(Number.isFinite)&&d.normal.every(Number.isFinite));});
+test('forward acceleration and braking are bounded',()=>{const a=flightForce(zero,f,r,u,{throttle:1,assist:true});assert.equal(a.z,-FLIGHT.mainAccel);const b=flightForce({x:0,y:0,z:-30},f,r,u,{throttle:1,assist:true,brake:true});assert.equal(b.z,FLIGHT.brakeAccel);assert.equal(throttleStep(.8,0,.1,true),0);});
+test('flight assist damps sides without snapping velocity, off preserves drift',()=>{const v={x:25,y:8,z:-12},a=flightForce(v,f,r,u,{throttle:0,assist:true});assert.ok(a.x<0&&a.y<0);assert.ok(Math.hypot(a.x,a.y)<=FLIGHT.sideAccel+1e-8);const b=flightForce(v,f,r,u,{throttle:0,assist:false});assert.equal(b.x,0);assert.equal(b.y,0);assert.equal(b.z,0);});
+test('landing cancels gravity only within engine capacity, damage can cause descent',()=>{const g={x:0,y:-4,z:0};assert.equal(landingForce(zero,zero,g).y,4);const h={hull:100};damageSystems(h,100);assert.equal(h.engine,0);assert.ok(landingForce(zero,zero,g,h.lift).y<4);});
+test('continuous projectile hits prevent tunnelling',()=>{assert.equal(segmentHit({x:-10,y:0,z:0},{x:10,y:0,z:0},zero,2),.4);assert.equal(segmentHit({x:-10,y:5,z:0},{x:10,y:5,z:0},zero,2),null);assert.ok(shipExtent(r)>shipExtent(u));});
