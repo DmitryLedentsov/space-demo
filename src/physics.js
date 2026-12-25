@@ -37,3 +37,45 @@ export function resolveContact(velocity,normal,dt,impactThreshold=6){
 export function integrate(position,velocity,acceleration,dt){
  velocity.addScaledVector(acceleration,dt);position.addScaledVector(velocity,dt);
 }
+
+
+// Body-frame angular rates (rad/s). SAS damps rates only, never seeks an attitude.
+// With SAS off and no input, angular momentum is preserved in this simplified
+// spherical-inertia model. No gravity vector is used by the attitude controller.
+export const MAX_ANGULAR_RATE=1.2;
+export function updateAngularRate(rate,input,dt,stabilize=true){
+ for(const axis of ['x','y','z']){
+  const u=input[axis];
+  if(Math.abs(u)>1e-6)rate[axis]+=u*2.35*dt;
+  else if(stabilize)rate[axis]*=Math.exp(-dt*7.5);
+  rate[axis]=Math.max(-MAX_ANGULAR_RATE,Math.min(MAX_ANGULAR_RATE,rate[axis]));
+  if(stabilize&&Math.abs(rate[axis])<.0005)rate[axis]=0;
+ }
+ return rate;
+}
+// Quaternion exponential of a local angular displacement, right-multiplied.
+// Works with THREE.Quaternion or a plain object for deterministic headless tests.
+export function integrateAttitude(q,rate,dt){
+ const speed=Math.hypot(rate.x,rate.y,rate.z);
+ if(speed<1e-10||dt===0)return q;
+ const a=speed*dt*.5,s=Math.sin(a)/speed;
+ const x=rate.x*s,y=rate.y*s,z=rate.z*s,w=Math.cos(a);
+ const ox=q.x,oy=q.y,oz=q.z,ow=q.w;
+ const nx=ow*x+ox*w+oy*z-oz*y,ny=ow*y-ox*z+oy*w+oz*x,nz=ow*z+ox*y-oy*x+oz*w,nw=ow*w-ox*x-oy*y-oz*z;
+ const len=Math.hypot(nx,ny,nz,nw);
+ if(typeof q.set==='function')q.set(nx/len,ny/len,nz/len,nw/len);
+ else Object.assign(q,{x:nx/len,y:ny/len,z:nz/len,w:nw/len});
+ return q;
+}
+// Approximate convex hull support for arbitrary attitude. Only used at contact.
+// Includes engine pods, landing skids, hull rim, canopy and antenna.
+const HULL_POINTS=[
+ [-1.97,-.55,.38],[1.97,-.55,.38],[-1.5,-.87,.38],[1.5,-.87,.38],
+ [-1.16,-.97,.73],[1.16,-.97,.73],[-1.35,.04,0],[1.35,.04,0],
+ [0,.04,-1.65],[0,.04,1.65],[0,1.05,-.35],[.48,1.62,.81],
+ [-1.1,.9,1.05],[0,-.55,0]
+];
+export function hullSupport(localNormal){
+ let extent=0;for(const [x,y,z] of HULL_POINTS)extent=Math.max(extent,-(localNormal.x*x+localNormal.y*y+localNormal.z*z));
+ return Math.max(.85,extent+.10);
+}
