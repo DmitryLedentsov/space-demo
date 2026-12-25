@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {V,clamp,mix,smooth,rng,direction,texture,mat,basic,box,cyl,ico,sphere,mesh,beam,sprite} from './util.js';
+import {V,clamp,mix,smooth,rng,direction,texture,mat,basic,box,cyl,ico,sphere,mesh,beam,sprite} from './util.js?v=4';
 
 export function createShip(scene,glow){const root=new T.Group();scene.add(root);const model=new T.Group();root.add(model);const tex=texture(126,'#b4a893',true);const shell=mat(0xafa083,{map:tex,metalness:.45,roughness:.65}),rust=mat(0x986047,{map:tex,metalness:.35}),dark=mat(0x353c3a,{map:tex,metalness:.5}),trim=mat(0x7d8171,{map:tex,metalness:.55}),window=mat(0x233d44,{roughness:.23,metalness:.7,emissive:0x173d41,emissiveIntensity:.75}),light=mat(0xffcd86,{emissive:0xff9d42,emissiveIntensity:3.3}),green=mat(0x76b8a4,{emissive:0x64e0c3,emissiveIntensity:2});
  const bodyGeo=new T.LatheGeometry([new T.Vector2(0,-.55),new T.Vector2(.65,-.55),new T.Vector2(1.13,-.29),new T.Vector2(1.35,.04),new T.Vector2(1.27,.28),new T.Vector2(.9,.51),new T.Vector2(.61,.55),new T.Vector2(0,.55)],16);
@@ -8,15 +8,15 @@ export function createShip(scene,glow){const root=new T.Group();scene.add(root);
  for(const x of [-.36,.36])beam(model,V(x,.55,-1.02),V(x*.62,1.04,-.36),.035,trim,5);beam(model,V(-.55,.63,-.85),V(.55,.63,-.85),.045,trim,6);
  mesh(model,box(.57,.48,.11),rust,0,-.02,1.4);for(let i=0;i<5;i++)mesh(model,box(.06,.3,.04),dark,-.21+i*.105,-.02,1.47);
  for(let i=0;i<8;i++){const a=i*Math.PI/4;const o=mesh(model,box(.25,.13,.06),trim,Math.cos(a)*1.27,.19,Math.sin(a)*1.54);o.rotation.y=-a+Math.PI/2}
- const enginePositions=[];const flames=[];const flameGeo=new T.CylinderGeometry(.21,.045,1.7,12,1,true);flameGeo.translate(0,-.85,0);
+ const enginePositions=[];const flames=[],engineGlows=[];const flameGeo=new T.CylinderGeometry(.21,.045,1.7,12,1,true);flameGeo.translate(0,-.85,0);
  const flameMat=new T.ShaderMaterial({uniforms:{time:{value:0},power:{value:1}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform float time,power;varying vec2 vUv;void main(){float n=.72+.28*sin(vUv.x*37.+vUv.y*16.-time*23.);float a=pow(vUv.y,1.4)*n;vec3 c=mix(vec3(.15,.55,1.),vec3(2.,2.2,1.8),pow(vUv.y,5.));gl_FragColor=vec4(c,a*power*.78);}',transparent:true,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
  for(const sign of [-1,1]){mesh(model,box(.8,.2,.53),dark,sign*1.25,-.1,.38);const pod=mesh(model,cyl(.31,.43,.85,10),shell,sign*1.5,-.18,.38);mesh(model,cyl(.44,.44,.17,10),rust,sign*1.5,-.4,.38);mesh(model,cyl(.27,.34,.26,10),dark,sign*1.5,-.67,.38);mesh(model,cyl(.235,.235,.045,12),green,sign*1.5,-.81,.38);
-  const p=V(sign*1.5,-.84,.38);enginePositions.push(p);const flame=new T.Mesh(flameGeo,flameMat);flame.position.copy(p);model.add(flame);flames.push(flame);sprite(model,glow,0x68c8ff,1.6,p.x,p.y-.1,p.z,.8);
+  const p=V(sign*1.5,-.84,.38);enginePositions.push(p);const flame=new T.Mesh(flameGeo,flameMat);flame.position.copy(p);model.add(flame);flames.push(flame);engineGlows.push(sprite(model,glow,0x68c8ff,1.6,p.x,p.y-.1,p.z,0));
   mesh(model,box(.2,.15,.22),sign<0?light:green,sign*1.1,.25,-.72);beam(model,V(sign*.72,-.36,.65),V(sign*.95,-.91,.73),.075,dark);mesh(model,box(.43,.11,.26),trim,sign*.95,-.91,.73);
  }
  beam(model,V(.42,.51,.73),V(.48,1.58,.81),.035,trim);mesh(model,sphere(.075,8),light,.48,1.58,.81);beam(model,V(-.7,.1,.76),V(-1.1,.8,1.05),.06,rust);mesh(model,box(.24,.18,.1),dark,-1.1,.8,1.05);
  const lamp=new T.PointLight(0xffb875,10,12,2);lamp.position.set(0,-.2,-1.4);root.add(lamp);let clock=0;
- function update(dt,power,bank){clock+=dt;model.rotation.z=mix(model.rotation.z,bank,1-Math.exp(-dt*5));model.rotation.x=Math.sin(clock*2.7)*.018-power*.065;model.position.y=Math.sin(clock*3.1)*.025;flameMat.uniforms.time.value=clock;flameMat.uniforms.power.value=.55+power*.4;for(let i=0;i<flames.length;i++){flames[i].scale.set(1+.12*Math.sin(clock*22+i),.47+power*1.05+.14*Math.sin(clock*33+i*2),1)}lamp.intensity=8+power*7;root.updateMatrixWorld(true)}
+ function update(dt,power,bank){clock+=dt;model.rotation.z=mix(model.rotation.z,bank,1-Math.exp(-dt*5));model.rotation.x=Math.sin(clock*18)*.008*power;model.position.y=Math.sin(clock*21)*.012*power;flameMat.uniforms.time.value=clock;flameMat.uniforms.power.value=power;for(let i=0;i<flames.length;i++){flames[i].visible=power>.015;engineGlows[i].material.opacity=power*.7;flames[i].scale.set(1+.12*Math.sin(clock*22+i),.18+power*1.1+.08*Math.sin(clock*33+i*2),1)}lamp.intensity=3+power*6;root.updateMatrixWorld(true)}
  return {root,model,enginePositions,update};
 }
 
@@ -35,12 +35,18 @@ function pool(scene,count,kind){const geo=new T.BufferGeometry(),positions=new F
  return {emit,update};
 }
 export function createEffects(scene,ship,worlds){const smoke=pool(scene,500,'smoke'),sparks=pool(scene,650,'spark');const r=rng(377),p=V(),v=V(),up=V(),tmp=V();let exhaustCarry=0,dustCarry=0,ambientCarry=0,clock=0;
- function update(dt,state,height){clock+=dt;exhaustCarry+=dt*(28+state.power*70);while(exhaustCarry>=1){exhaustCarry--;const o=ship.enginePositions[Math.floor(r()*2)];p.copy(o);ship.model.localToWorld(p);up.set(0,-1,0).applyQuaternion(ship.root.quaternion);v.copy(up).multiplyScalar(3+r()*8+state.power*5).addScaledVector(state.velocity,.38).add(direction(r).multiplyScalar(r()*1.2));sparks.emit(p,v,.24+r()*.44,.06+r()*.2,.36,.95,[.35+r()*.35,.72,1.4]);if(r()<.15&&state.near){smoke.emit(p,v.multiplyScalar(.32),.75+r()*.55,.23,.55,.18,[.35,.43,.47])}}
-  if(state.alt<12&&state.near){dustCarry+=dt*(11+state.power*32)*(1-clamp(state.alt/12));while(dustCarry>=1){dustCarry--;p.copy(state.position).addScaledVector(state.up,-Math.max(1,state.alt-.23));v.copy(direction(r));v.addScaledVector(state.up,-v.dot(state.up)).multiplyScalar(2+r()*4).addScaledVector(state.up,.2+r()*.7);const c=state.near.kind==='ice'?[.59,.66,.68]:state.near.kind==='moss'?[.35,.43,.31]:[.5,.32,.21];smoke.emit(p,v,1.1+r()*1.4,.45+r()*.3,1.4,.42,c)}}else dustCarry=0;
+ function update(dt,state,height){clock+=dt;exhaustCarry+=dt*state.power*(20+state.power*65);while(exhaustCarry>=1){exhaustCarry--;const o=ship.enginePositions[Math.floor(r()*2)];p.copy(o);ship.model.localToWorld(p);up.set(0,-1,0).transformDirection(ship.model.matrixWorld);v.copy(up).multiplyScalar(3+r()*8+state.power*5).addScaledVector(state.velocity,1).add(direction(r).multiplyScalar(r()*1.2));sparks.emit(p,v,.24+r()*.44,.06+r()*.2,.36,.95,[.35+r()*.35,.72,1.4]);if(r()<.15&&state.near){smoke.emit(p,v.multiplyScalar(.32),.75+r()*.55,.23,.55,.18,[.35,.43,.47])}}
+  if(state.alt<12&&state.near){dustCarry+=dt*state.power*(11+state.power*32)*(1-clamp(state.alt/12));while(dustCarry>=1){dustCarry--;p.copy(state.position).addScaledVector(state.up,-Math.max(1,state.alt-.23));v.copy(direction(r));v.addScaledVector(state.up,-v.dot(state.up)).multiplyScalar(2+r()*4).addScaledVector(state.up,.2+r()*.7);const c=state.near.kind==='ice'?[.59,.66,.68]:state.near.kind==='moss'?[.35,.43,.31]:[.5,.32,.21];smoke.emit(p,v,1.1+r()*1.4,.45+r()*.3,1.4,.42,c)}}else dustCarry=0;
   ambientCarry+=dt*13;while(ambientCarry>=1){ambientCarry--;if(!state.near)break;const w=state.near;const sites=w.vents;if(!sites.length)break;const e=sites[Math.floor(r()*sites.length)];if(e.pos.distanceToSquared(state.position)>95**2)continue;p.copy(e.pos).addScaledVector(direction(r),.2);v.copy(e.up).multiplyScalar(.65+r()*.6).addScaledVector(direction(r),.24);if(e.kind==='smoke')smoke.emit(p,v,4+r()*4,.6,1.15,.42,[.23,.24,.22]);else sparks.emit(p,v,2+r()*3,.16,.08,.56,[.34,.9,.42]);}
   if(state.near&&state.alt<24&&r()<dt*16){p.copy(state.position).addScaledVector(direction(r),3+r()*15);v.copy(state.up).multiplyScalar(.08+r()*.2);sparks.emit(p,v,2+r()*3,.045+r()*.07,0,.37,state.near.kind==='moss'?[.65,1,.48]:[.9,.7,.39])}
   for(const w of worlds)for(const b of w.beacons)b.sprite.material.opacity=.13+.63*Math.pow(.5+.5*Math.sin(clock*2.3+b.phase),8);
   smoke.update(dt,height);sparks.update(dt,height);
  }
- return {update}
+ function impact(origin,normal,speed){
+  const count=Math.min(56,Math.ceil(speed*3));p.copy(origin).addScaledVector(normal,-.85);
+  for(let i=0;i<count;i++){v.copy(direction(r));if(v.dot(normal)<0)v.negate();v.multiplyScalar(1+r()*Math.min(11,speed*.85)).addScaledVector(normal,.4);sparks.emit(p,v,.24+r()*.7,.045+r()*.13,.09,.9,[1.7,.58+r()*.28,.14]);}
+  for(let i=0;i<12;i++){v.copy(direction(r));v.addScaledVector(normal,-v.dot(normal)).multiplyScalar(1+r()*speed*.35).addScaledVector(normal,.4+r()*.7);smoke.emit(p,v,1+r()*1.8,.4+r()*.4,.65,.38,[.48,.37,.27]);}
+ }
+ return {update,impact}
+
 }

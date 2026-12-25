@@ -10,8 +10,18 @@ export function noise(x,y,z){const X=Math.floor(x),Y=Math.floor(y),Z=Math.floor(
 export function fbm(x,y,z){return noise(x,y,z)*.56+noise(x*2.07+13,y*2.07,z*2.07)*.27+noise(x*4.11,y*4.11+11,z*4.11)*.12+noise(x*8.23,y*8.23,z*8.23+7)*.05}
 export function texture(seed,base='#80796e',metal=false){const r=rng(seed),c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,128,128);for(let i=0;i<6500;i++){const a=r()*.22;ctx.fillStyle=r()<.5?'rgba(0,0,0,'+a+')':'rgba(255,235,190,'+a+')';ctx.fillRect(r()*128|0,r()*128|0,1+r()*3|0,1+r()*3|0)}
  if(metal){for(let i=0;i<90;i++){ctx.strokeStyle='rgba(53,28,16,'+(r()*.24)+')';ctx.beginPath();const x=r()*128,y=r()*128;ctx.moveTo(x,y);ctx.lineTo(x+r()*3,y+r()*22);ctx.stroke()}ctx.strokeStyle='#39352d';ctx.lineWidth=2;ctx.strokeRect(1,1,126,126);ctx.strokeStyle='#b5aa91';ctx.lineWidth=1;ctx.strokeRect(3,3,122,122);for(const x of [6,122])for(const y of [6,122]){ctx.fillStyle='#322e27';ctx.fillRect(x-1,y-1,3,3)}}
- const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.magFilter=T.NearestFilter;t.minFilter=T.LinearMipmapLinearFilter;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t}
-export const mat=(color,opts={})=>new T.MeshStandardMaterial({color,roughness:.88,metalness:.08,...opts});
+ const low=document.createElement('canvas');low.width=low.height=64;const lc=low.getContext('2d');lc.imageSmoothingEnabled=false;lc.drawImage(c,0,0,64,64);const t=new T.CanvasTexture(low);t.colorSpace=T.SRGBColorSpace;t.magFilter=T.NearestFilter;t.minFilter=T.NearestMipmapNearestFilter;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=1;return t}
+// Shared low-resolution geometry treatment, consistent across all opaque objects.
+export const retroGrid={value:new T.Vector2(320,240)};
+export function retroMaterial(m){
+ m.onBeforeCompile=s=>{
+  s.uniforms.psxGrid=retroGrid;
+  s.vertexShader='uniform vec2 psxGrid;\n'+s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nif(gl_Position.w>0.15){vec2 ndc=gl_Position.xy/gl_Position.w;vec2 q=floor(ndc*psxGrid+0.5)/psxGrid;gl_Position.xy=mix(ndc,q,0.72)*gl_Position.w;}');
+ };
+ m.customProgramCacheKey=()=> 'psx-snap-v4';
+ return m;
+}
+export const mat=(color,opts={})=>retroMaterial(new T.MeshStandardMaterial({color,roughness:1,metalness:0,...opts,metalness:Math.min(opts.metalness??0,.12),roughness:Math.max(opts.roughness??1,.75)}));
 export const basic=(color,opts={})=>new T.MeshBasicMaterial({color,...opts});
 export const box=(x,y,z)=>new T.BoxGeometry(x,y,z);
 export const cyl=(r1,r2,h,n=10)=>new T.CylinderGeometry(r1,r2,h,n);
