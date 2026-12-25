@@ -8,8 +8,8 @@ import {V,clamp,mix,smooth,glowTexture,retroGrid} from './util.js?v=4';
 import {worlds as defs,createWorld,altitude,surface,relief} from './world.js?v=5';
 import {createShip,createSky,createEffects} from './visuals.js?v=5';
 
-import {createAstronaut} from './astronaut.js?v=5';
-import {SpaceOptics,LOOKS,createBeautyTarget} from './optics.js?v=5';
+import {createAstronaut} from './astronaut.js?v=6';
+import {SpaceOptics,LOOKS} from './optics.js?v=6';
 import {HULL_CLEARANCE,THRUST,BOOST,approach,gravityAt,atmosphereDrag,resolveContact,integrate} from './physics.js?v=4';
 
 const $=id=>document.getElementById(id);
@@ -35,15 +35,20 @@ function createRenderer(){
 }
 const renderer=createRenderer();renderer.setPixelRatio(1);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.13;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.domElement.id='viewport';document.body.prepend(renderer.domElement);
-const composer=new EffectComposer(renderer,createBeautyTarget(renderer));composer.addPass(new RenderPass(scene,camera));const bloom=new UnrealBloomPass(new T.Vector2(640,360),.25,.42,.86);
+const hdr=renderer.extensions.has('EXT_color_buffer_float');
+// Keep the composer color-only. Never clone a sampled depth attachment into its ping-pong buffers.
+const composer=new EffectComposer(renderer,new T.WebGLRenderTarget(1,1,{type:hdr?T.HalfFloatType:T.UnsignedByteType}));const basePass=new RenderPass(scene,camera);composer.addPass(basePass);const bloom=new UnrealBloomPass(new T.Vector2(640,360),.25,.42,.86);
 const finish=new ShaderPass({uniforms:{tDiffuse:{value:null},resolution:{value:new T.Vector2()},retro:{value:1}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform sampler2D tDiffuse;uniform vec2 resolution;uniform float retro;varying vec2 vUv;void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;vec2 p=vUv-.5;float v=1.-.24*smoothstep(.22,.74,length(p*vec2(1.,.85)));vec2 px=floor(gl_FragCoord.xy);vec2 p0=mod(px,2.);vec2 p1=mod(floor(px*.5),2.);float b0=2.*p0.x+3.*p0.y-4.*p0.x*p0.y;float b1=2.*p1.x+3.*p1.y-4.*p1.x*p1.y;float d=(4.*b0+b1+.5)/16.;c*=v;c=floor(clamp(c,0.,1.)*31.+d)/31.;gl_FragColor=vec4(c,1.);}'});
 const glow=glowTexture();const sky=createSky(scene,glow);
 const hemi=new T.HemisphereLight(0x9caac2,0x514b44,1.06);scene.add(hemi);
 const sun=new T.DirectionalLight(0xffdfaf,2.7);sun.castShadow=true;sun.shadow.mapSize.set(512,512);Object.assign(sun.shadow.camera,{left:-46,right:46,top:46,bottom:-46,near:1,far:240});sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.14;sun.shadow.bias=-.00015;sun.shadow.radius=2;scene.add(sun,sun.target);
 const worlds=defs.map(d=>createWorld(scene,d,glow));const ship=createShip(scene,glow),fx=createEffects(scene,ship,worlds);
 const astronaut=createAstronaut(scene);
-const optics=new SpaceOptics(camera,worlds,sky.sunDir);composer.addPass(optics);composer.addPass(bloom);composer.addPass(new OutputPass());composer.addPass(finish);
-let lookIndex=0,cameraMode=0;
+const optics=new SpaceOptics(renderer,scene,camera,worlds,sky.sunDir);optics.enabled=false;composer.addPass(optics);bloom.enabled=hdr;composer.addPass(bloom);composer.addPass(new OutputPass());composer.addPass(finish);
+let lookIndex=0,cameraMode=0,renderCheck=true,shaderFailed=false,directFallback=false;
+const localFog=new T.FogExp2(0x141b1d,0);scene.fog=localFog;
+// Shader errors must not silently turn the entire game black.
+renderer.debug.onShaderError=(gl,program,vertex,fragment)=>{shaderFailed=true;console.error('Space shader error',gl.getProgramInfoLog(program),gl.getShaderInfoLog(vertex),gl.getShaderInfoLog(fragment));};
 const position=V(),velocity=V(),heading=V(0,0,-1),up=V(0,1,0),right=V(1,0,0);
 const astronautPos=V(),astronautVel=V(),astronautHeading=V(0,0,-1),astronautUp=V(0,1,0);
 let active=worlds[0],power=0,engineForce=0,nav=null,zoom=1,viewYaw=0,viewPitch=0,quality=1,clock=0,initialized=false;
@@ -62,8 +67,9 @@ function reset(){
  power=engineForce=turnRate=pitchAngle=rollAngle=0;nav=null;landed=true;impact=0;eva=false;astronaut.root.visible=false;astronaut.setFlashlight(false);astronautVel.set(0,0,0);initialized=false;viewYaw=viewPitch=0;lastImpact=-10;ship.update(0,0,0);
  toast('Возвращение к узлу 04');
 }
-function resize(){const w=innerWidth,h=innerHeight;const target=quality===1?420:280;const d=Math.min(1,target/Math.max(1,h));renderer.setPixelRatio(d);renderer.setSize(w,h);composer.setPixelRatio(d);composer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();finish.uniforms.resolution.value.set(w*d,h*d);retroGrid.value.set(w*d*.5,h*d*.5)}
-function cycleLook(){lookIndex=(lookIndex+1)%LOOKS.length;optics.look=LOOKS[lookIndex];bloom.strength=optics.look.bloom;$('look').textContent='V / '+optics.look.name;toast(optics.look.name)}
+function resize(){const w=innerWidth,h=innerHeight;const target=quality===1?420:280;const d=Math.min(1,target/Math.max(1,h));renderer.setPixelRatio(d);renderer.setSize(w,h);composer.setPixelRatio(d);composer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();finish.uniforms.resolution.value.set(w*d,h*d);retroGrid.value.set(w*d*.5,h*d*.5);renderCheck=true}
+function setLook(i){lookIndex=i;optics.look=LOOKS[i];optics.enabled=i!==0;basePass.enabled=!optics.enabled;bloom.strength=optics.look.bloom;directFallback=false;renderCheck=true;shaderFailed=false;$('look').textContent='V / '+optics.look.name;}
+function cycleLook(){setLook((lookIndex+1)%LOOKS.length);toast(optics.look.name)}
 function cycleCamera(){cameraMode=(cameraMode+1)%2;$('camera-mode').textContent=cameraMode?'C / ОБЗОР':'C / СЛЕДОВАНИЕ';toast(cameraMode?'Камера: обзор':'Камера: следование')}
 function toggleTorch(){if(!eva){toast('Фонарь доступен в скафандре');return}astronaut.setFlashlight(!astronaut.flashlight);$('torch').textContent=astronaut.flashlight?'L / ФОНАРЬ ВКЛ':'L / ФОНАРЬ ВЫКЛ';toast(astronaut.flashlight?'Фонарь включён':'Фонарь выключен')}
 function qualityToggle(){quality=quality===1?.7:1;sun.shadow.mapSize.set(quality===1?512:256,quality===1?512:256);sun.shadow.map?.dispose();sun.shadow.map=null;resize();toast(quality===1?'PSX / 420p':'PSX / 280p')}
@@ -178,7 +184,10 @@ function updateCamera(dt,state){
  const k=1-Math.exp(-dt*4.8);if(!initialized){camera.position.copy(cameraTarget);lookSmooth.copy(cameraLook);camUp.copy(vertical);initialized=true}else{camera.position.lerp(cameraTarget,k);lookSmooth.lerp(cameraLook,k);camUp.lerp(vertical,1-Math.exp(-dt*4)).normalize()}
  if(camUp.lengthSq()<.5)camUp.copy(vertical);for(const w of worlds){const h=altitude(w,camera.position);if(h<1.4)camera.position.addScaledVector(tmp.copy(camera.position).sub(w.center).normalize(),1.4-h)}camera.up.copy(camUp);camera.lookAt(lookSmooth);sky.update(camera);optics.setFocus(eva?astronautPos.clone().addScaledVector(astronautUp,1.05):position,dt);
 }
-function lightWorld(state){const focus=eva?astronautPos:position,near=nearest(focus);sun.position.copy(focus).addScaledVector(sky.sunDir,110);sun.target.position.copy(focus);sun.target.updateMatrixWorld();for(const w of worlds){const close=near.world===w&&near.alt<42;w.props.traverse(o=>{if(o.isInstancedMesh){o.castShadow=close;o.receiveShadow=close}});w.terrain.receiveShadow=close;w.terrain.castShadow=close;w.water.receiveShadow=close}hemi.intensity=active||eva?1.12:.85;}
+function lightWorld(state){const focus=eva?astronautPos:position,near=nearest(focus);sun.position.copy(focus).addScaledVector(sky.sunDir,110);sun.target.position.copy(focus);sun.target.updateMatrixWorld();for(const w of worlds){const close=near.world===w&&near.alt<42;w.props.traverse(o=>{if(o.isInstancedMesh){o.castShadow=close;o.receiveShadow=close}});w.terrain.receiveShadow=close;w.terrain.castShadow=close;w.water.receiveShadow=close}hemi.intensity=active||eva?1.12:.85;
+ // A conservative geometry-only haze in standard PSX, never a full-screen overlay.
+ const camNear=nearest(camera.position),w=camNear.world;
+ localFog.density=optics.enabled&&!directFallback?0:.012*(1-smooth(5,24,camNear.alt));localFog.color.setHex(0x10151c).lerp(new T.Color(w.sky),.15);}
 function updateHud(state){const focus=eva?astronautPos:position,near=nearest(focus),zone=near.alt<40?near.world:null;
  $('zone').textContent=zone?zone.name:'МЕЖПЛАНЕТНОЕ ПРОСТРАНСТВО';$('caption').textContent=zone?zone.caption:'Система 09 / внешняя связь отсутствует';
  $('height').textContent=Math.max(0,near.alt).toFixed(1)+' м';$('speed').textContent=(eva?astronautVel.length():velocity.length()).toFixed(1)+' м/с';
@@ -189,6 +198,12 @@ function updateHud(state){const focus=eva?astronautPos:position,near=nearest(foc
 }
 function createAudio(){let ctx,master,osc,osc2,wind,filter,enabled=false;function toggle(){try{if(!ctx){ctx=new AudioContext();master=ctx.createGain();master.gain.value=0;master.connect(ctx.destination);osc=ctx.createOscillator();osc.type='triangle';osc.frequency.value=43;osc2=ctx.createOscillator();osc2.type='sine';osc2.frequency.value=57;const g=ctx.createGain();g.gain.value=.18;osc.connect(g);osc2.connect(g);g.connect(master);osc.start();osc2.start();const buffer=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),data=buffer.getChannelData(0);let last=0;for(let i=0;i<data.length;i++){last=(last+.03*(Math.random()*2-1))/1.03;data[i]=last*5}wind=ctx.createBufferSource();wind.buffer=buffer;wind.loop=true;filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=170;const wg=ctx.createGain();wg.gain.value=.35;wind.connect(filter);filter.connect(wg);wg.connect(master);wind.start()}enabled=!enabled;ctx.resume();master.gain.setTargetAtTime(enabled?.22:0,ctx.currentTime,.25);$('sound').textContent=enabled?'ЗВУК: ВКЛ':'ЗВУК: ВЫКЛ';}catch{toast('Аудио недоступно')}}function update(p,near){if(!enabled||!ctx)return;osc.frequency.setTargetAtTime(38+p*27,ctx.currentTime,.12);osc2.frequency.setTargetAtTime(51+p*39,ctx.currentTime,.12);filter.frequency.setTargetAtTime((near?150:70)+p*230,ctx.currentTime,.15)}return {toggle,update}}
 const audio=createAudio();reset();resize();let prev=performance.now(),carry=0,hudClock=0,lastState;
-function animate(now){requestAnimationFrame(animate);const dt=clamp((now-prev)/1000,0,.06);prev=now;clock+=dt;carry+=dt;while(carry>=1/60){lastState=step(1/60);carry-=1/60}if(!lastState)lastState=step(1/60);updateCamera(dt,lastState);lightWorld(lastState);fx.update(dt,lastState,renderer.domElement.height);audio.update(power,!!active);hudClock+=dt;if(hudClock>.12){updateHud(lastState);hudClock=0}composer.render()}
+function darkFrame(){const gl=renderer.getContext(),w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;if(gl.isContextLost())return false;const pixel=new Uint8Array(4);for(let y of [.12,.29,.46,.63,.80,.94])for(let x of [.13,.31,.5,.69,.87]){gl.readPixels(Math.floor(x*(w-1)),Math.floor(y*(h-1)),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);if(Math.max(pixel[0],pixel[1],pixel[2])>3)return false;}return true;}
+function renderFrame(){
+ if(directFallback){renderer.setRenderTarget(null);renderer.render(scene,camera);return;}
+ try{composer.render();if(renderCheck||shaderFailed){const bad=shaderFailed||darkFrame();renderCheck=false;if(bad)throw new Error('Post-processing output is black or a shader failed');}}
+ catch(error){console.warn('Recovering from post-process failure',error);renderer.setRenderTarget(null);if(optics.enabled){setLook(0);localFog.density=.007;try{composer.render();if(!shaderFailed&&!darkFrame()){renderCheck=false;toast('Оптика недоступна · базовый PSX');return;}}catch(e){console.warn(e)}}directFallback=true;optics.enabled=false;basePass.enabled=true;localFog.density=.007;renderer.setRenderTarget(null);renderer.render(scene,camera);toast('Резервный рендер · постобработка отключена');}
+}
+function animate(now){requestAnimationFrame(animate);const dt=clamp((now-prev)/1000,0,.06);prev=now;clock+=dt;carry+=dt;while(carry>=1/60){lastState=step(1/60);carry-=1/60}if(!lastState)lastState=step(1/60);updateCamera(dt,lastState);lightWorld(lastState);fx.update(dt,lastState,renderer.domElement.height);audio.update(power,!!active);hudClock+=dt;if(hudClock>.12){updateHud(lastState);hudClock=0}renderFrame()}
 $('loading').classList.add('done');requestAnimationFrame(animate);
-window.__spaceDemo={worlds,ship,getState:()=>({position:position.toArray(),velocity:velocity.toArray(),active:active?.name??null,altitude:nearest(position).alt,landed,eva,astronaut:astronautPos.toArray(),engineForce,impact,nav:nav?.target.name??null,look:optics.look.name,cameraMode,flashlight:eva&&astronaut.flashlight,drawCalls:renderer.info.render.calls}),setNav,reset,toggleEva,cycleLook,cycleCamera,toggleTorch};
+window.__spaceDemo={worlds,ship,getState:()=>({position:position.toArray(),velocity:velocity.toArray(),active:active?.name??null,altitude:nearest(position).alt,landed,eva,astronaut:astronautPos.toArray(),engineForce,impact,nav:nav?.target.name??null,look:optics.look.name,cameraMode,flashlight:eva&&astronaut.flashlight,astronautAsset:astronaut.assetStatus,renderFallback:directFallback,drawCalls:renderer.info.render.calls}),setNav,reset,toggleEva,cycleLook,cycleCamera,toggleTorch};

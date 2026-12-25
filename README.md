@@ -34,3 +34,7 @@ Three.js r170 и Vite. Вся геометрия, текстуры, небо и 
 ## Визуальные режимы
 
 V — PSX, PSX + диорама, PSX + макро, PSX + сумерки. G — отдельно качество 420p/280p. C — камера следования или высокий обзор. L — фонарик на скафандре (только вне корабля). Атмосфера рассчитывается по лучу камеры и ограничивается реальной глубиной непрозрачной сцены. Оптическая фокусировка привязана к персонажу/кораблю и защищает контуры объектов; ретро-дизеринг выполняется после оптики. Вдохновение: глубинная оптика The Last Summer и диапазоны фокуса Ballistica (BombSquad), не копия ассетов или движка.
+
+### Model asset and render recovery
+
+The supplied FBX astronaut is converted to a compact 770-triangle mesh (original topology and UV layout, millimetre positions, 128×128 basecolor). `assets/astronaut.geom.bin` is deflate-compressed and loaded by `src/astronaut_asset.js`. Source mesh is unrigged; walking uses a small procedural vertex deformation. A procedural astronaut remains available if asset loading fails. The standard PSX path is independent of the optional depth-of-field target, and on a failed post-process the renderer falls back to baseline PSX or direct rendering. `window.__spaceDemo.getState()` includes `astronautAsset` and `renderFallback`.

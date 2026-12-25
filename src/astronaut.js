@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {V,mat,mesh,box,cyl,texture,clamp} from './util.js?v=4';
+import {loadAstronautAsset} from './astronaut_asset.js?v=6';
 
 // Painted low-res fabric, seams and worn panels rather than voxel blocks.
 function suitTexture(){
@@ -48,8 +49,8 @@ export function createAstronaut(scene){
  const spot=new T.SpotLight(0xffedcd,0,24,.44,.58,1.65);
  spot.position.set(.105,1.25,-.263);root.add(spot);
  const target=new T.Object3D();target.position.set(.105,.18,-9);root.add(target);spot.target=target;
- let torch=false;
- function setFlashlight(on){torch=!!on;spot.intensity=torch?27:0;lamp.emissiveIntensity=torch?2.5:0}
+ let torch=false,asset=null,assetStatus='loading';
+ function setFlashlight(on){torch=!!on;spot.intensity=torch?27:0;lamp.emissiveIntensity=torch?2.5:0;asset?.setFlashlight(torch)}
  const arms=[],legs=[];
  for(const sign of [-1,1]){
   const arm=new T.Group();body.add(arm);arm.position.set(sign*.265,1.24,0);arm.rotation.z=sign*.12;
@@ -66,10 +67,12 @@ export function createAstronaut(scene){
   segment(shin,suit,0,-.15,0,.10,.079,.29,.9,7);
   oval(shin,rubber,0,-.36,-.055,.111,.105,.174,8);legs.push({leg,shin});
  }
+ loadAstronautAsset(root).then(model=>{asset=model;assetStatus='loaded';body.visible=false;asset.setFlashlight(torch);console.info('User FBX astronaut loaded: 770 triangles');}).catch(error=>{assetStatus='fallback';console.warn('Astronaut asset unavailable, using procedural backup',error)});
  let time=0;
  function update(dt,speed){
+  if(asset){asset.update(dt,speed);return;}
   const amp=clamp(speed/2.5)*.62;time+=dt*(2+speed*2.7);body.position.y=-Math.abs(Math.sin(time))*.025*amp;body.rotation.z=Math.sin(time)*amp*.035;
   for(let i=0;i<2;i++){const a=Math.sin(time+i*Math.PI)*amp;arms[i].arm.rotation.x=a*.68;arms[i].fore.rotation.x=-.13-Math.max(0,-a)*.48;legs[i].leg.rotation.x=-a;legs[i].shin.rotation.x=Math.max(0,a)*.85}
  }
- return {root,update,setFlashlight,get flashlight(){return torch}};
+ return {root,update,setFlashlight,get flashlight(){return torch},get assetStatus(){return assetStatus}};
 }
