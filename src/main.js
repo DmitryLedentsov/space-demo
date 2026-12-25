@@ -11,7 +11,25 @@ import {createShip,createSky,createEffects} from './visuals.js';
 const $=id=>document.getElementById(id);
 const scene=new T.Scene();scene.background=new T.Color(0x04070c);
 const camera=new T.PerspectiveCamera(63,1,.13,4000);
-const renderer=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.setPixelRatio(1);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.13;
+// Try the browser's default adapter first, then alternative adapter preferences.
+function createRenderer(){
+ const failures=[];
+ for(const preference of ['default','low-power','high-performance']){
+  const canvas=document.createElement('canvas');
+  let reason='';
+  canvas.addEventListener('webglcontextcreationerror',e=>{reason=e.statusMessage||''});
+  try{
+   const context=canvas.getContext('webgl2',{alpha:false,depth:true,stencil:false,antialias:false,premultipliedAlpha:true,preserveDrawingBuffer:false,powerPreference:preference,failIfMajorPerformanceCaveat:false});
+   if(!context){failures.push(preference+': '+(reason||'context unavailable'));continue}
+   const r=new T.WebGLRenderer({canvas,context,antialias:false,powerPreference:preference,failIfMajorPerformanceCaveat:false});
+   console.info('WebGL2 initialized with adapter preference:',preference);
+   return r;
+  }catch(e){failures.push(preference+': '+(reason||e.message))}
+ }
+ console.error('WebGL2 adapter attempts:',failures);
+ throw new Error('Браузер не предоставил WebGL 2 ни с одним графическим адаптером. Подробности: консоль браузера / chrome://gpu.');
+}
+const renderer=createRenderer();renderer.setPixelRatio(1);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.13;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.domElement.id='viewport';document.body.prepend(renderer.domElement);
 const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));const bloom=new UnrealBloomPass(new T.Vector2(800,600),.48,.65,.82);composer.addPass(bloom);composer.addPass(new OutputPass());
 const finish=new ShaderPass({uniforms:{tDiffuse:{value:null},resolution:{value:new T.Vector2()},retro:{value:1}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform sampler2D tDiffuse;uniform vec2 resolution;uniform float retro;varying vec2 vUv;void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;vec2 p=vUv-.5;float v=1.-.24*smoothstep(.22,.74,length(p*vec2(1.,.85)));float grain=fract(sin(dot(floor(vUv*resolution),vec2(12.9898,78.233)))*43758.5453)-.5;c*=v;c=mix(c,floor(clamp(c+grain*.015,0.,1.)*47.+.5)/47.,.23*retro);gl_FragColor=vec4(c,1.);}'});composer.addPass(finish);
