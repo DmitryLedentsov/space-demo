@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#090c10"><link rel="icon" href="data:,"><title>Гравицапа — Система 09</title><link rel="stylesheet" href="./src/style.css?v=4"><script type="importmap">
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#090c10"><link rel="icon" href="data:,"><title>Гравицапа — Система 09</title><link rel="stylesheet" href="./src/style.css?v=5"><script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script></head>
 <body>
@@ -9,12 +9,12 @@
  <aside class="nav"><div class="section-title">НАВИГАЦИЯ <span>09–04</span></div><button data-world="0" class="current"><b>01</b><i class="planet rust"></i><span>РЖАВЧИНА<small>В ЗОНЕ</small></span></button><button data-world="1"><b>02</b><i class="planet moss"></i><span>МХАРЬ<small>—</small></span></button><button data-world="2"><b>03</b><i class="planet ice"></i><span>ТИХИЙ<small>—</small></span></button><div class="nav-help">1–3 / автоматический курс</div></aside>
  <div class="reticle"><span></span><i></i><span></span></div>
  <div class="flight"><div class="section-title">ТЕЛЕМЕТРИЯ <span>М-4</span></div><div class="metrics"><div><small>ВЫСОТА</small><strong id="height">11 м</strong></div><div><small>СКОРОСТЬ</small><strong id="speed">0 м/с</strong></div></div><div class="power-label">ТЯГА <span>РЕАКТОР</span></div><div class="power-track"><div id="power"></div></div><div id="mode">ПОВЕРХНОСТНЫЙ РЕЖИМ</div></div>
- <div class="status"><div id="signal">СВЯЗЬ ПОТЕРЯНА</div><div class="control"><kbd>W S</kbd> наклон <kbd>A D</kbd> поворот <kbd>Q E</kbd> крен</div><div class="control"><kbd>SPACE</kbd> тяга <kbd>CTRL</kbd> торможение <kbd>SHIFT</kbd> форсаж</div><div class="control"><span id="eva-hint">F — выйти из гравицапы</span></div><div class="control"><kbd>R</kbd> старт <kbd>H</kbd> HUD <kbd>ESC</kbd> отмена курса</div><div class="actions"><button id="eva">F / ВЫЙТИ</button><button id="sound">ЗВУК: ВЫКЛ</button><button id="graphics">ГРАФИКА / G</button></div></div>
+ <div class="status"><div id="signal">СВЯЗЬ ПОТЕРЯНА</div><div class="control"><kbd>W S</kbd> наклон <kbd>A D</kbd> поворот <kbd>Q E</kbd> крен</div><div class="control"><kbd>SPACE</kbd> тяга <kbd>CTRL</kbd> торможение <kbd>SHIFT</kbd> форсаж</div><div class="control"><span id="eva-hint">F — выйти из гравицапы</span></div><div class="control"><kbd>R</kbd> старт <kbd>H</kbd> HUD <kbd>ESC</kbd> отмена курса</div><div class="actions"><button id="eva">F / ВЫЙТИ</button><button id="sound">ЗВУК: ВЫКЛ</button><button id="torch" disabled>L / ФОНАРЬ ВЫКЛ</button><button id="look">V / PSX</button><button id="camera-mode">C / СЛЕДОВАНИЕ</button><button id="graphics">G / КАЧЕСТВО</button></div></div>
  <div id="notice"></div>
 </div>
 <div class="touch"><div class="touch-side"><button data-key="KeyW">▲</button><div><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div></div><div class="touch-side"><button data-key="Space">↑</button><button data-key="ControlLeft">■</button><button data-key="ShiftLeft">»</button></div></div>
 <script type="module">
-import('./src/main.js?v=4').catch(error => {
+import('./src/main.js?v=5').catch(error => {
   console.error('Space demo initialization failed:', error);
   const loading = document.getElementById('loading');
   loading.classList.remove('done');
